@@ -643,7 +643,10 @@ def reconcile_historical_database(conn: Any, is_postgres: bool = False, force: b
 
     def _ex(sql_q: str, params: tuple = ()):
         if is_postgres:
-            cur.execute(sql_q.replace("?", "%s"), params)
+            if params:
+                cur.execute(sql_q.replace("%", "%%").replace("?", "%s"), params)
+            else:
+                cur.execute(sql_q)
         else:
             cur.execute(sql_q, params)
 
