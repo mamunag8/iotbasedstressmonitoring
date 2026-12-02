@@ -922,7 +922,7 @@ def reconcile_historical_database(conn: Any, is_postgres: bool = False, force: b
             """
             UPDATE sensor_readings
             SET soil_moisture = %s, soil_temp = %s, soil_ec = %s, soil_salt = %s,
-                soil_ph = %s, leaf_humidity = %s, leaf_temp = NULL
+                soil_ph = %s, leaf_humidity = %s, leaf_temp = 0.0
             WHERE recorded_at = %s AND sensor_id = %s
             """,
             sensor_row_updates,
@@ -937,7 +937,7 @@ def reconcile_historical_database(conn: Any, is_postgres: bool = False, force: b
             """
             UPDATE sensor_readings
             SET soil_moisture = ?, soil_temp = ?, soil_ec = ?, soil_salt = ?,
-                soil_ph = ?, leaf_humidity = ?, leaf_temp = NULL
+                soil_ph = ?, leaf_humidity = ?, leaf_temp = 0.0
             WHERE recorded_at = ? AND sensor_id = ?
             """,
             sensor_row_updates,
