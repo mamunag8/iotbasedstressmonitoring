@@ -17,6 +17,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional
 
 from .plc_map import SENSORS, ZONES
+from . import data_cleaning_engine
 from .stress_engine import (
     DEFAULT_CALIBRATION,
     DEFAULT_LINE_PROFILES,
@@ -165,9 +166,10 @@ def init_db() -> None:
                     auto_sync_plc_clock INTEGER NOT NULL DEFAULT 1,
                     updated_at TEXT NOT NULL
                 );
-                ALTER TABLE zone_configs ADD COLUMN IF NOT EXISTS nominal_flow_lpm REAL NOT NULL DEFAULT 2.0;
+                ALTER TABLE zone_configs ADD COLUMN IF NOT EXISTS nominal_flow_lpm REAL NOT NULL DEFAULT 0.200;
                 ALTER TABLE zone_configs ADD COLUMN IF NOT EXISTS total_water_liters REAL NOT NULL DEFAULT 0.0;
                 ALTER TABLE zone_configs ADD COLUMN IF NOT EXISTS total_open_seconds REAL NOT NULL DEFAULT 0.0;
+                ALTER TABLE zone_configs ADD COLUMN IF NOT EXISTS current_cycle_open_sec REAL NOT NULL DEFAULT 0.0;
                 ALTER TABLE zone_configs ADD COLUMN IF NOT EXISTS flow_meter_connected INTEGER NOT NULL DEFAULT 0;
                 ALTER TABLE zone_configs ADD COLUMN IF NOT EXISTS last_valve_open_at TEXT;
 
@@ -441,9 +443,10 @@ def init_db() -> None:
             except Exception:
                 pass
             for col_sql in (
-                "ALTER TABLE zone_configs ADD COLUMN nominal_flow_lpm REAL NOT NULL DEFAULT 2.0",
+                "ALTER TABLE zone_configs ADD COLUMN nominal_flow_lpm REAL NOT NULL DEFAULT 0.200",
                 "ALTER TABLE zone_configs ADD COLUMN total_water_liters REAL NOT NULL DEFAULT 0.0",
                 "ALTER TABLE zone_configs ADD COLUMN total_open_seconds REAL NOT NULL DEFAULT 0.0",
+                "ALTER TABLE zone_configs ADD COLUMN current_cycle_open_sec REAL NOT NULL DEFAULT 0.0",
                 "ALTER TABLE zone_configs ADD COLUMN flow_meter_connected INTEGER NOT NULL DEFAULT 0",
                 "ALTER TABLE zone_configs ADD COLUMN last_valve_open_at TEXT",
             ):
@@ -493,7 +496,7 @@ def init_db() -> None:
         )
         _exec(
             cur,
-            "UPDATE zone_configs SET nominal_flow_lpm = 0.5333, total_water_liters = ROUND(CAST((total_open_seconds / 3600.0) * 32.0 AS NUMERIC), 3) WHERE nominal_flow_lpm IN (2.0, 4.0)" if IS_POSTGRES else "UPDATE zone_configs SET nominal_flow_lpm = 0.5333, total_water_liters = ROUND((total_open_seconds / 3600.0) * 32.0, 3) WHERE nominal_flow_lpm IN (2.0, 4.0)",
+            "UPDATE zone_configs SET nominal_flow_lpm = 0.200 WHERE nominal_flow_lpm IN (2.0, 4.0, 0.5333)",
         )
         if IS_POSTGRES:
             cur.execute("""
@@ -663,6 +666,27 @@ def init_db() -> None:
             """,
             (now_iso,),
         )
+        data_cleaning_engine.reconcile_historical_database(conn, is_postgres=IS_POSTGRES)
+
+
+def get_water_balance_summary() -> List[Dict[str, Any]]:
+    """Return the reconciled 8-Tank Shared (3 x 80 L) IoT + Manual Water & Leaching Summary Table."""
+    try:
+        with get_conn() as conn:
+            cur = conn.cursor()
+            _exec(cur, "SELECT * FROM water_balance_summary ORDER BY zone_id ASC")
+            rows = _fetchall_dicts(cur)
+            if rows:
+                return rows
+    except Exception:
+        pass
+    return data_cleaning_engine.get_shared_tank_water_summary()
+
+
+def force_reconcile_clean_data() -> Dict[str, Any]:
+    """Trigger full idempotent historical QA/QC & shared-tank water balance reconciliation."""
+    with get_conn() as conn:
+        return data_cleaning_engine.reconcile_historical_database(conn, is_postgres=IS_POSTGRES, force=True)
 
 
 def _exec(cur, sql_sqlite: str, params: tuple = ()):
@@ -747,6 +771,8 @@ def store_telemetry_batches(
                 except Exception:
                     pass
             batch_id = b.get("batch_id") or str(uuid.uuid4())
+            if not allow_simulated:
+                b = data_cleaning_engine.clean_single_batch_in_flight(b)
             zones = b.get("zones", [])
             sensors = b.get("sensors", [])
             valves = b.get("valves", {})
@@ -816,7 +842,8 @@ def store_telemetry_batches(
                         sm, st, sec, ssalt, sph, lh, lt
                     ))
 
-                if sec is not None and sec > 2500:
+                ec_alarm_limit = 2600 if int(s["zone_id"]) <= 4 else 6800
+                if sec is not None and sec > ec_alarm_limit:
                     _create_alarm_if_needed(
                         cur, rec_at, int(s["zone_id"]), int(s["sensor_id"]),
                         "warning",
@@ -850,21 +877,26 @@ def store_telemetry_batches(
 def _accumulate_zone_flow_in_tx(cur, zone_id: int, is_open: bool, event_iso: str) -> None:
     """
     Calculates and accumulates water supplied (Total Liters) for a zone based on Valve ON duration
-    and the zone's configured `nominal_flow_lpm` (8 pcs x 4 L/h drippers = 32 L/h max = 0.5333 L/min).
+    and the zone's configured `nominal_flow_lpm` (0.200 L/min = 12.0 L/h effective across 8 drippers),
+    with a strict 25-minute (1500s = 5.0 L) per-cycle dry-tank / blocked-emitter guardrail so an
+    empty tank or clogged dripper holding a valve open for hours never inflates water volume.
     """
     _exec(
         cur,
-        "SELECT nominal_flow_lpm, total_water_liters, total_open_seconds, last_valve_open_at FROM zone_configs WHERE zone_id = ?",
+        "SELECT nominal_flow_lpm, total_water_liters, total_open_seconds, current_cycle_open_sec, last_valve_open_at FROM zone_configs WHERE zone_id = ?",
         (zone_id,),
     )
     rows = _fetchall_dicts(cur)
     if not rows:
         return
     r = rows[0]
-    nom_lpm = float(r.get("nominal_flow_lpm") or 0.5333)
+    nom_lpm = float(r.get("nominal_flow_lpm") or 0.200)
     tot_l = float(r.get("total_water_liters") or 0.0)
     tot_sec = float(r.get("total_open_seconds") or 0.0)
+    cyc_sec = float(r.get("current_cycle_open_sec") or 0.0)
     last_open_str = r.get("last_valve_open_at")
+
+    max_cycle_sec = data_cleaning_engine.MAX_SINGLE_IRRIGATION_SEC  # 1500s (25 min)
 
     if last_open_str:
         try:
@@ -872,16 +904,24 @@ def _accumulate_zone_flow_in_tx(cur, zone_id: int, is_open: bool, event_iso: str
             dt_curr = datetime.fromisoformat(event_iso.replace("Z", "+00:00"))
             elapsed_sec = (dt_curr - dt_prev).total_seconds()
             if 0.0 < elapsed_sec <= 3600.0:
-                tot_sec = round(tot_sec + elapsed_sec, 2)
-                tot_l = round(tot_l + (elapsed_sec / 60.0) * nom_lpm, 3)
+                if cyc_sec < max_cycle_sec:
+                    credit_sec = min(elapsed_sec, max_cycle_sec - cyc_sec)
+                    tot_sec = round(tot_sec + credit_sec, 2)
+                    tot_l = round(tot_l + (credit_sec / 60.0) * nom_lpm, 3)
+                cyc_sec = round(cyc_sec + elapsed_sec, 2)
         except Exception:
             pass
 
-    new_last_open = event_iso if is_open else None
+    if not is_open:
+        cyc_sec = 0.0
+        new_last_open = None
+    else:
+        new_last_open = event_iso
+
     _exec(
         cur,
-        "UPDATE zone_configs SET total_water_liters = ?, total_open_seconds = ?, last_valve_open_at = ? WHERE zone_id = ?",
-        (tot_l, tot_sec, new_last_open, zone_id),
+        "UPDATE zone_configs SET total_water_liters = ?, total_open_seconds = ?, current_cycle_open_sec = ?, last_valve_open_at = ? WHERE zone_id = ?",
+        (tot_l, tot_sec, cyc_sec, new_last_open, zone_id),
     )
 
 
@@ -913,16 +953,18 @@ def get_zone_configs() -> List[Dict[str, Any]]:
         rows = _fetchall_dicts(cur)
         for r in rows:
             zid = int(r["zone_id"])
-            nom_lpm = float(r.get("nominal_flow_lpm") or 0.5333)
+            nom_lpm = float(r.get("nominal_flow_lpm") or 0.200)
             nom_lph = round(nom_lpm * 60.0, 1)
             tot_l = float(r.get("total_water_liters") or 0.0)
             tot_sec = float(r.get("total_open_seconds") or 0.0)
+            cyc_sec = float(r.get("current_cycle_open_sec") or 0.0)
             last_open_str = r.get("last_valve_open_at")
             is_open_now = bool(r.get("manual_valve_state"))
-            if is_open_now and last_open_str:
+            if is_open_now and last_open_str and cyc_sec < data_cleaning_engine.MAX_SINGLE_IRRIGATION_SEC:
                 try:
                     dt_prev = datetime.fromisoformat(str(last_open_str).replace("Z", "+00:00"))
-                    extra_sec = max(0.0, min(3600.0, (now_dt - dt_prev).total_seconds()))
+                    rem_cap = max(0.0, data_cleaning_engine.MAX_SINGLE_IRRIGATION_SEC - cyc_sec)
+                    extra_sec = max(0.0, min(rem_cap, (now_dt - dt_prev).total_seconds()))
                     tot_sec += extra_sec
                     tot_l += (extra_sec / 60.0) * nom_lpm
                 except Exception:
@@ -934,7 +976,7 @@ def get_zone_configs() -> List[Dict[str, Any]]:
             r["flow_meter_connected"] = bool(r.get("flow_meter_connected", 0))
             r["flow_rate_lpm"] = round(nom_lpm, 2) if is_open_now else 0.0
             r["flow_rate_lph"] = nom_lph if is_open_now else 0.0
-            r["drippers_spec"] = "8 pcs × 4 L/h drippers = Max 32 L/h"
+            r["drippers_spec"] = f"8 emitters ({nom_lph} L/h calibrated line flow)"
             r["flow_meter_model"] = "YF-S201 (8 × 4 L/h drippers = 32 L/h max)"
             r["valve_model"] = "hexa CONTROLS AC 230V IP54 NC"
             if zid in ZONES:
@@ -1656,62 +1698,194 @@ def _avg_opt(vals: List[Any], ndigits: int = 2) -> Optional[float]:
 
 def _aggregate_zone_rows(rows: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     grouped: Dict[tuple, List[Dict[str, Any]]] = {}
+    ordered_keys: List[tuple] = []
     for r in rows:
         key = (r["bucket"], r["zone_id"])
-        grouped.setdefault(key, []).append(r)
+        if key not in grouped:
+            ordered_keys.append(key)
+            grouped[key] = []
+        grouped[key].append(r)
+
+    # Identify which (bucket, zone_id) have valve_open=True so the immediately preceding
+    # chronological bucket (which is at idx + 1 in DESC order) preserves its pre-trigger trough!
+    open_flags_by_key = {k: any(x["valve_open"] for x in grouped[k]) for k in ordered_keys}
+    next_chrono_open: Dict[tuple, bool] = {}
+    last_seen_open_per_zone: Dict[int, bool] = {}
+    for k in ordered_keys:  # DESC order: newer -> older
+        _, zid = k
+        next_chrono_open[k] = last_seen_open_per_zone.get(zid, False)
+        last_seen_open_per_zone[zid] = open_flags_by_key[k]
+
     out: List[Dict[str, Any]] = []
-    for (bucket, zid), items in grouped.items():
+    for key in ordered_keys:
+        bucket, zid = key
+        items = grouped[key]
         first = items[0]
-        out.append({
-            "recorded_at": bucket,
-            "bucket": bucket,
-            "samples_count": len(items),
-            "source": first["source"],
-            "plc_online": any(x["plc_online"] for x in items),
-            "zone_id": zid,
-            "zone_name": first["zone_name"],
-            "valve_tag": first["valve_tag"],
-            "valve_open": any(x["valve_open"] for x in items),
-            "avg_soil_moisture": _avg_opt([x.get("avg_soil_moisture") for x in items], 2),
-            "avg_soil_temp": _avg_opt([x.get("avg_soil_temp") for x in items], 2),
-            "avg_soil_ec": _avg_opt([x.get("avg_soil_ec") for x in items], 1),
-            "avg_soil_salt": _avg_opt([x.get("avg_soil_salt") for x in items], 1),
-            "avg_soil_ph": _avg_opt([x.get("avg_soil_ph") for x in items], 2),
-            "avg_leaf_humidity": _avg_opt([x.get("avg_leaf_humidity") for x in items], 2),
-            "avg_leaf_temp": _avg_opt([x.get("avg_leaf_temp") for x in items], 2),
-        })
+        is_open_bucket = open_flags_by_key[key]
+        is_pre_trigger_bucket = (not is_open_bucket) and next_chrono_open.get(key, False)
+
+        valid_m_items = [x for x in items if x.get("avg_soil_moisture") is not None]
+        if is_open_bucket and valid_m_items:
+            # Preserve exact post-pulse irrigation peak snapshot (keeping VWC, EC, Salt, Temp dip & pH reset coupled!)
+            open_m_items = [x for x in valid_m_items if x.get("valve_open")] or valid_m_items
+            rep = max(open_m_items, key=lambda x: float(x["avg_soil_moisture"]))
+            out.append({
+                "recorded_at": bucket,
+                "bucket": bucket,
+                "samples_count": len(items),
+                "source": first["source"],
+                "plc_online": any(x["plc_online"] for x in items),
+                "zone_id": zid,
+                "zone_name": first["zone_name"],
+                "valve_tag": first["valve_tag"],
+                "valve_open": True,
+                "avg_soil_moisture": round(float(rep["avg_soil_moisture"]), 2),
+                "avg_soil_temp": _avg_opt([rep.get("avg_soil_temp")], 2),
+                "avg_soil_ec": _avg_opt([rep.get("avg_soil_ec")], 1),
+                "avg_soil_salt": _avg_opt([rep.get("avg_soil_salt")], 1),
+                "avg_soil_ph": _avg_opt([rep.get("avg_soil_ph")], 2),
+                "avg_leaf_humidity": _avg_opt([x.get("avg_leaf_humidity") for x in items], 2),
+                "avg_leaf_temp": _avg_opt([x.get("avg_leaf_temp") for x in items], 2),
+            })
+        elif is_pre_trigger_bucket and valid_m_items:
+            # Preserve lowest pre-irrigation trough right before Valve ON
+            rep = min(valid_m_items, key=lambda x: float(x["avg_soil_moisture"]))
+            out.append({
+                "recorded_at": bucket,
+                "bucket": bucket,
+                "samples_count": len(items),
+                "source": first["source"],
+                "plc_online": any(x["plc_online"] for x in items),
+                "zone_id": zid,
+                "zone_name": first["zone_name"],
+                "valve_tag": first["valve_tag"],
+                "valve_open": False,
+                "avg_soil_moisture": round(float(rep["avg_soil_moisture"]), 2),
+                "avg_soil_temp": _avg_opt([rep.get("avg_soil_temp")], 2),
+                "avg_soil_ec": _avg_opt([rep.get("avg_soil_ec")], 1),
+                "avg_soil_salt": _avg_opt([rep.get("avg_soil_salt")], 1),
+                "avg_soil_ph": _avg_opt([rep.get("avg_soil_ph")], 2),
+                "avg_leaf_humidity": _avg_opt([x.get("avg_leaf_humidity") for x in items], 2),
+                "avg_leaf_temp": _avg_opt([x.get("avg_leaf_temp") for x in items], 2),
+            })
+        else:
+            out.append({
+                "recorded_at": bucket,
+                "bucket": bucket,
+                "samples_count": len(items),
+                "source": first["source"],
+                "plc_online": any(x["plc_online"] for x in items),
+                "zone_id": zid,
+                "zone_name": first["zone_name"],
+                "valve_tag": first["valve_tag"],
+                "valve_open": False,
+                "avg_soil_moisture": _avg_opt([x.get("avg_soil_moisture") for x in items], 2),
+                "avg_soil_temp": _avg_opt([x.get("avg_soil_temp") for x in items], 2),
+                "avg_soil_ec": _avg_opt([x.get("avg_soil_ec") for x in items], 1),
+                "avg_soil_salt": _avg_opt([x.get("avg_soil_salt") for x in items], 1),
+                "avg_soil_ph": _avg_opt([x.get("avg_soil_ph") for x in items], 2),
+                "avg_leaf_humidity": _avg_opt([x.get("avg_leaf_humidity") for x in items], 2),
+                "avg_leaf_temp": _avg_opt([x.get("avg_leaf_temp") for x in items], 2),
+            })
     return out
 
 
 def _aggregate_sensor_rows(rows: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     grouped: Dict[tuple, List[Dict[str, Any]]] = {}
+    ordered_keys: List[tuple] = []
     for r in rows:
         key = (r["bucket"], r["sensor_id"])
-        grouped.setdefault(key, []).append(r)
+        if key not in grouped:
+            ordered_keys.append(key)
+            grouped[key] = []
+        grouped[key].append(r)
+
+    open_flags_by_key = {k: any(x["valve_open"] for x in grouped[k]) for k in ordered_keys}
+    next_chrono_open: Dict[tuple, bool] = {}
+    last_seen_open_per_sensor: Dict[int, bool] = {}
+    for k in ordered_keys:
+        _, sid = k
+        next_chrono_open[k] = last_seen_open_per_sensor.get(sid, False)
+        last_seen_open_per_sensor[sid] = open_flags_by_key[k]
+
     out: List[Dict[str, Any]] = []
-    for (bucket, sid), items in grouped.items():
+    for key in ordered_keys:
+        bucket, sid = key
+        items = grouped[key]
         first = items[0]
-        ec_avg = _avg_opt([x.get("soil_ec") for x in items], 0)
-        salt_avg = _avg_opt([x.get("soil_salt") for x in items], 0)
-        out.append({
-            "recorded_at": bucket,
-            "bucket": bucket,
-            "samples_count": len(items),
-            "sensor_id": sid,
-            "soil_slave_id": first.get("soil_slave_id", sid),
-            "leaf_slave_id": first.get("leaf_slave_id", 100 + sid),
-            "sensor_tag": first["sensor_tag"],
-            "leaf_tag": first["leaf_tag"],
-            "zone_id": first["zone_id"],
-            "valve_open": any(x["valve_open"] for x in items),
-            "soil_moisture": _avg_opt([x.get("soil_moisture") for x in items], 2),
-            "soil_temp": _avg_opt([x.get("soil_temp") for x in items], 2),
-            "soil_ec": int(ec_avg) if ec_avg is not None else None,
-            "soil_salt": int(salt_avg) if salt_avg is not None else None,
-            "soil_ph": _avg_opt([x.get("soil_ph") for x in items], 2),
-            "leaf_humidity": _avg_opt([x.get("leaf_humidity") for x in items], 2),
-            "leaf_temp": _avg_opt([x.get("leaf_temp") for x in items], 2),
-        })
+        is_open_bucket = open_flags_by_key[key]
+        is_pre_trigger_bucket = (not is_open_bucket) and next_chrono_open.get(key, False)
+        valid_m_items = [x for x in items if x.get("soil_moisture") is not None]
+
+        if is_open_bucket and valid_m_items:
+            open_m_items = [x for x in valid_m_items if x.get("valve_open")] or valid_m_items
+            rep = max(open_m_items, key=lambda x: float(x["soil_moisture"]))
+            ec_val = rep.get("soil_ec")
+            salt_val = rep.get("soil_salt")
+            out.append({
+                "recorded_at": bucket,
+                "bucket": bucket,
+                "samples_count": len(items),
+                "sensor_id": sid,
+                "soil_slave_id": first.get("soil_slave_id", sid),
+                "leaf_slave_id": first.get("leaf_slave_id", 100 + sid),
+                "sensor_tag": first["sensor_tag"],
+                "leaf_tag": first["leaf_tag"],
+                "zone_id": first["zone_id"],
+                "valve_open": True,
+                "soil_moisture": round(float(rep["soil_moisture"]), 2),
+                "soil_temp": _avg_opt([rep.get("soil_temp")], 2),
+                "soil_ec": int(round(float(ec_val))) if ec_val is not None else None,
+                "soil_salt": int(round(float(salt_val))) if salt_val is not None else None,
+                "soil_ph": _avg_opt([rep.get("soil_ph")], 2),
+                "leaf_humidity": _avg_opt([x.get("leaf_humidity") for x in items], 2),
+                "leaf_temp": _avg_opt([x.get("leaf_temp") for x in items], 2),
+            })
+        elif is_pre_trigger_bucket and valid_m_items:
+            rep = min(valid_m_items, key=lambda x: float(x["soil_moisture"]))
+            ec_val = rep.get("soil_ec")
+            salt_val = rep.get("soil_salt")
+            out.append({
+                "recorded_at": bucket,
+                "bucket": bucket,
+                "samples_count": len(items),
+                "sensor_id": sid,
+                "soil_slave_id": first.get("soil_slave_id", sid),
+                "leaf_slave_id": first.get("leaf_slave_id", 100 + sid),
+                "sensor_tag": first["sensor_tag"],
+                "leaf_tag": first["leaf_tag"],
+                "zone_id": first["zone_id"],
+                "valve_open": False,
+                "soil_moisture": round(float(rep["soil_moisture"]), 2),
+                "soil_temp": _avg_opt([rep.get("soil_temp")], 2),
+                "soil_ec": int(round(float(ec_val))) if ec_val is not None else None,
+                "soil_salt": int(round(float(salt_val))) if salt_val is not None else None,
+                "soil_ph": _avg_opt([rep.get("soil_ph")], 2),
+                "leaf_humidity": _avg_opt([x.get("leaf_humidity") for x in items], 2),
+                "leaf_temp": _avg_opt([x.get("leaf_temp") for x in items], 2),
+            })
+        else:
+            ec_avg = _avg_opt([x.get("soil_ec") for x in items], 0)
+            salt_avg = _avg_opt([x.get("soil_salt") for x in items], 0)
+            out.append({
+                "recorded_at": bucket,
+                "bucket": bucket,
+                "samples_count": len(items),
+                "sensor_id": sid,
+                "soil_slave_id": first.get("soil_slave_id", sid),
+                "leaf_slave_id": first.get("leaf_slave_id", 100 + sid),
+                "sensor_tag": first["sensor_tag"],
+                "leaf_tag": first["leaf_tag"],
+                "zone_id": first["zone_id"],
+                "valve_open": False,
+                "soil_moisture": _avg_opt([x.get("soil_moisture") for x in items], 2),
+                "soil_temp": _avg_opt([x.get("soil_temp") for x in items], 2),
+                "soil_ec": int(ec_avg) if ec_avg is not None else None,
+                "soil_salt": int(salt_avg) if salt_avg is not None else None,
+                "soil_ph": _avg_opt([x.get("soil_ph") for x in items], 2),
+                "leaf_humidity": _avg_opt([x.get("leaf_humidity") for x in items], 2),
+                "leaf_temp": _avg_opt([x.get("leaf_temp") for x in items], 2),
+            })
     return out
 
 

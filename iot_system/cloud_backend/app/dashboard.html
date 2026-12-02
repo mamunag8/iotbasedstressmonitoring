@@ -2691,7 +2691,7 @@
             <span style="font-size:0.72rem; font-weight:700; color:var(--text-secondary);">(3 Sensor Plots + 1 Drip-Only Plot per Line)</span>
           </div>
           <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-            <span id="topTotalWaterPill" style="font-size:0.72rem; font-weight:900; padding:4px 10px; border-radius:999px; background:#0f172a; color:#38bdf8; border:1.5px solid #0284c7; display:inline-flex; align-items:center; gap:5px;" title="Cumulative Water Supplied Across All 8 Lines (8 pcs × 4 L/h drippers = Max 32 L/h per line)">
+            <span id="topTotalWaterPill" style="font-size:0.72rem; font-weight:900; padding:4px 10px; border-radius:999px; background:#0f172a; color:#38bdf8; border:1.5px solid #0284c7; display:inline-flex; align-items:center; gap:5px;" title="Cumulative Water Supplied Across All 8 Lines (8 pcs × 1.5 L/h drippers = Max 12.0 L/h per line)">
               🚰 Total Water: <strong id="topTotalLitersVal" style="color:#4ade80;">0.00 L</strong>
             </span>
             <button class="btn" style="padding:5px 11px; font-size:0.72rem; background:#0284c7; border:1.5px solid #38bdf8;" onclick="setAllZonesMode(true, null)">🤖 All 8 AUTO</button>
@@ -2943,7 +2943,7 @@
           <div style="display:flex; flex-wrap:wrap; align-items:center; gap:10px; background:#0f172a; padding:10px 14px; border-radius:12px; border:1.5px solid #334155;">
             <div style="background:#09101f; border:1.5px solid #0284c7; border-radius:9px; padding:6px 10px; display:flex; align-items:center; gap:10px;">
               <div>
-                <div style="font-size:0.62rem; font-weight:900; color:#38bdf8; text-transform:uppercase;">⚙️ Dripper Flow (8 × 4 L/h = Max 32 L/h)</div>
+                <div style="font-size:0.62rem; font-weight:900; color:#38bdf8; text-transform:uppercase;">⚙️ Calibrated Dripper Flow (8 × 1.5 L/h = 12.0 L/h)</div>
                 <div id="detFlowMeterText" style="font-size:0.84rem; font-weight:900; color:#f8fafc;">0.0 L/h • Total: 0.00 L</div>
               </div>
               <button class="btn secondary" style="padding:4px 8px; font-size:0.66rem;" onclick="promptFlowMeterCalibration(currentDetailsZoneId || 1)" title="Set Flow Rate or Reset Total Liters">⚙️ Calibrate</button>
@@ -4061,7 +4061,7 @@
                   </div>
                   <div class="form-group">
                     <label>NaCl Added (g/L)</label>
-                    <input type="number" step="0.001" id="trtSaltGl" value="2.922" />
+                    <input type="number" step="0.001" id="trtSaltGl" value="4.675" />
                   </div>
                   <div class="form-group">
                     <label>Supplied Solution EC (uS/cm)</label>
@@ -4331,7 +4331,7 @@
                 <li><strong>Line 2 (<code>I-C-H2S</code>, Plots R2, R10, R18):</strong> Non-saline + Exogenous H2S Donor (<code>0 mM NaCl</code>, <code>25 uM NaHS</code> every 10 days).</li>
                 <li><strong>Line 3 (<code>I-C-HS</code>, Plots R3, R11, R19):</strong> Non-saline + Humic Substance (<code>0 mM NaCl</code>, <code>4.0 mL/L LIQHUMUS Liquid 18</code> every 10 days).</li>
                 <li><strong>Line 4 (<code>I-C-H2S+HS</code>, Plots R4, R12, R20):</strong> Non-saline + Combined Biostimulants (<code>0 mM NaCl</code>, <code>25 uM NaHS</code> + <code>4.0 mL/L LIQHUMUS</code>).</li>
-                <li><strong>Line 5 (<code>I-S-0</code>, Plots R5, R13, R21):</strong> Salinized Control (<code>80 mM NaCl</code> [<code>2.922 g/L</code>, stepped <code>25 -&gt; 80 mM</code>], target solution EC <code>~7,500 uS/cm</code>).</li>
+                <li><strong>Line 5 (<code>I-S-0</code>, Plots R5, R13, R21):</strong> Salinized Control (<code>80 mM NaCl</code> [<code>4.675 g/L</code>, stepped <code>25 -&gt; 80 mM</code>], target solution EC <code>~7,500 uS/cm</code>).</li>
                 <li><strong>Line 6 (<code>I-S-H2S</code>, Plots R6, R14, R22):</strong> Salinized + Exogenous H2S Rescue (<code>80 mM NaCl</code> + <code>25 uM NaHS</code>).</li>
                 <li><strong>Line 7 (<code>I-S-HS</code>, Plots R7, R15, R23):</strong> Salinized + Humic Substance Rescue (<code>80 mM NaCl</code> + <code>4.0 mL/L LIQHUMUS</code>).</li>
                 <li><strong>Line 8 (<code>I-S-H2S+HS</code>, Plots R8, R16, R24):</strong> Salinized + Synergistic Co-Application (<code>80 mM NaCl</code> + <code>25 uM NaHS</code> + <code>4.0 mL/L LIQHUMUS</code>).</li>
@@ -4893,12 +4893,12 @@
         const isOpen = z.valve_open === true;
         const mVal = fmtVal(z.avg_soil_moisture, '%', 1);
         const totL = Number(z.total_water_liters || 0).toFixed(2);
-        const flowLph = Number(z.flow_rate_lph ?? (isOpen ? (z.nominal_flow_lph || 32.0) : 0)).toFixed(1);
+        const flowLph = Number(z.flow_rate_lph ?? (isOpen ? (z.nominal_flow_lph || 12.0) : 0)).toFixed(1);
         return `
           <div class="lock-line-mini">
             <div style="font-size:0.8rem; font-weight:900; color:#38bdf8;">Line ${z.zone_id}</div>
             <div style="font-size:1.15rem; font-weight:900; color:#fff; margin:2px 0;">${mVal}</div>
-            <div style="font-size:0.62rem; color:#94a3b8;" title="8 pcs × 4 L/h drippers running together from Valve = Max 32 L/h">⚙️ Flow: <b style="color:#38bdf8;">${flowLph} L/h</b> • <b style="color:#4ade80;">${totL} L</b></div>
+            <div style="font-size:0.62rem; color:#94a3b8;" title="8 pcs × 1.5 L/h drippers running together from Valve = Max 12.0 L/h">⚙️ Flow: <b style="color:#38bdf8;">${flowLph} L/h</b> • <b style="color:#4ade80;">${totL} L</b></div>
             <div style="font-size:0.66rem; font-weight:900; margin-top:4px; padding:3px 5px; border-radius:5px; background:${isOpen ? '#16a34a' : '#dc2626'}; color:#ffffff; border:1px solid ${isOpen ? '#4ade80' : '#f87171'};">
               ${isOpen ? '🟢💧 VALVE ON' : '🔴⏹️ VALVE OFF'}
             </div>
@@ -5358,7 +5358,7 @@
         const isOpen = z.valve_open === true;
         const mVal = fmtVal(z.avg_soil_moisture, '%', 1);
         const isWaterLow = z.avg_soil_moisture !== null && Number(z.avg_soil_moisture) <= z.min_moisture;
-        const flowLph = Number(z.flow_rate_lph ?? (isOpen ? (z.nominal_flow_lph || 32.0) : 0)).toFixed(1);
+        const flowLph = Number(z.flow_rate_lph ?? (isOpen ? (z.nominal_flow_lph || 12.0) : 0)).toFixed(1);
         const totLiters = Number(z.total_water_liters || 0).toFixed(2);
         const sIds = z.sensor_ids || [z.zone_id, z.zone_id + 8, z.zone_id + 16];
 
@@ -5465,7 +5465,7 @@
                     ${isOpen ? '💧 Side Drip ON' : '⏸️ Drip OFF'}
                   </span>
                   <span style="font-weight:800; color:${isOpen ? '#16a34a' : 'var(--text-secondary)'};">
-                    ${isOpen ? '2×4 L/h (8 L/h)' : '0.0 L/h'}
+                    ${isOpen ? '2×1.5 L/h (3.0 L/h)' : '0.0 L/h'}
                   </span>
                   <span style="font-size:0.53rem; color:${isLiveConnected ? '#16a34a' : '#d97706'}; font-weight:800;">
                     ${isLiveConnected ? '🟢 Live' : (lastSyncShort ? '🕒 ' + lastSyncShort : '⚪ Blank')}
@@ -5478,6 +5478,7 @@
                 <div class="spc-item"><span class="spc-lbl">🌡️ Temp</span><span class="spc-val temp">${fmtVal(s.soil_temp, '°C', 1)}</span></div>
                 <div class="spc-item"><span class="spc-lbl">⚡ ECp</span><span class="spc-val ec" title="Bulk EC: ${fmtVal(s.soil_ec, ' µS/cm', 0)}">${ecpText}</span></div>
                 <div class="spc-item"><span class="spc-lbl">🧂 Salt</span><span class="spc-val salt">${fmtVal(s.soil_salt, '', 0)}</span></div>
+                <div class="spc-item"><span class="spc-lbl">🧪 pH</span><span class="spc-val" style="color:#be185d; font-weight:800;">${fmtVal(s.soil_ph, '', 1)}</span></div>
                 <div class="spc-item"><span class="spc-lbl">🌿 L_Hum</span><span class="spc-val leaf">${leafHumHtml}</span></div>
               </div>
             </div>
@@ -5501,7 +5502,7 @@
                   ${isOpen ? '💧 Side Drip ON' : '⏸️ Drip OFF'}
                 </span>
                 <span style="font-weight:800; color:${isOpen ? '#16a34a' : 'var(--text-secondary)'};">
-                  ${isOpen ? '2×4 L/h (8 L/h)' : '0.0 L/h'}
+                  ${isOpen ? '2×1.5 L/h (3.0 L/h)' : '0.0 L/h'}
                 </span>
                 <span style="font-size:0.53rem; color:#0d9488; font-weight:800;">
                   🚰 Valve vana${z.zone_id}
@@ -5543,8 +5544,8 @@
                 <span style="font-size:1.08rem; font-weight:900; color:${isWaterLow ? 'var(--danger)' : 'var(--primary)'};">${mVal}</span>
               </div>
 
-              <!-- Compact Line Averages & Flow Meter (Max 32 L/h = 8 × 4 L/h drippers) -->
-              <div style="background:#0f172a; border:1px solid ${isOpen ? '#22c55e' : '#0284c7'}; border-radius:6px; padding:4px 6px; font-size:0.6rem; color:#f8fafc;" title="Max 32 L/h per line (8 pcs × 4 L/h drippers running together from a valve)">
+              <!-- Compact Line Averages & Flow Meter (Max 12.0 L/h = 8 × 1.5 L/h drippers) -->
+              <div style="background:#0f172a; border:1px solid ${isOpen ? '#22c55e' : '#0284c7'}; border-radius:6px; padding:4px 6px; font-size:0.6rem; color:#f8fafc;" title="Max 12.0 L/h per line (8 pcs × 1.5 L/h drippers running together from a valve)">
                 <div style="display:flex; justify-content:space-between; align-items:center;">
                   <span style="color:#7dd3fc; font-weight:800;"><span class="${isOpen ? 'turbine-spin' : ''}">⚙️</span> Flow:</span>
                   <strong style="color:${isOpen ? '#4ade80' : '#94a3b8'};">${flowLph} L/h</strong>
@@ -5632,10 +5633,10 @@
           `;
         }).join('');
 
-        const flowLph = Number(z.flow_rate_lph ?? (isOpen ? (z.nominal_flow_lph || 32.0) : 0)).toFixed(1);
+        const flowLph = Number(z.flow_rate_lph ?? (isOpen ? (z.nominal_flow_lph || 12.0) : 0)).toFixed(1);
         const flowRate = Number(z.flow_rate_lpm || 0).toFixed(2);
         const totLiters = Number(z.total_water_liters || 0).toFixed(2);
-        const nomFlowLph = Number(z.nominal_flow_lph || 32.0).toFixed(0);
+        const nomFlowLph = Number(z.nominal_flow_lph || 12.0).toFixed(0);
         const valveStatusBanner = isOpen
           ? '🟢💧 VALVE IS ON (OPEN — IRRIGATING NOW)'
           : '🔴⏹️ VALVE IS OFF (CLOSED — STANDBY)';
@@ -5657,13 +5658,13 @@
                 </span>
               </div>
 
-              <!-- FLOW METER & DRIPPERS (Max 32 L/h = 8 pcs × 4 L/h drippers running together from Valve) -->
+              <!-- FLOW METER & DRIPPERS (Max 12.0 L/h = 8 pcs × 1.5 L/h drippers running together from Valve) -->
               <div class="flow-meter-widget ${isOpen ? 'flowing' : ''}" onclick="event.stopPropagation();" style="margin:2px 0;">
                 <div style="display:flex; justify-content:space-between; align-items:center; gap:4px;">
                   <span style="font-size:0.62rem; font-weight:900; color:#7dd3fc;">
-                    <span class="${isOpen ? 'turbine-spin' : ''}">⚙️</span> 8 × 4 L/h DRIPPERS (Max ${nomFlowLph} L/h)
+                    <span class="${isOpen ? 'turbine-spin' : ''}">⚙️</span> 8 × 1.5 L/h DRIPPERS (Max ${nomFlowLph} L/h)
                   </span>
-                  <button onclick="event.stopPropagation(); promptFlowMeterCalibration(${z.zone_id})" style="background:#1e293b; border:1px solid #475569; color:#cbd5e1; border-radius:4px; padding:1px 5px; font-size:0.59rem; font-weight:800; cursor:pointer;" title="Calibrate Max Line Flow (${nomFlowLph} L/h = 8 × 4 L/h drippers) or Reset Total Water Liters">⚙️ ${nomFlowLph} L/h</button>
+                  <button onclick="event.stopPropagation(); promptFlowMeterCalibration(${z.zone_id})" style="background:#1e293b; border:1px solid #475569; color:#cbd5e1; border-radius:4px; padding:1px 5px; font-size:0.59rem; font-weight:800; cursor:pointer;" title="Calibrate Max Line Flow (${nomFlowLph} L/h = 8 × 1.5 L/h drippers) or Reset Total Water Liters">⚙️ ${nomFlowLph} L/h</button>
                 </div>
                 <div style="display:flex; justify-content:space-between; align-items:baseline; margin-top:4px;">
                   <div>
@@ -5676,8 +5677,8 @@
                   </div>
                 </div>
                 <div style="font-size:0.57rem; color:#94a3b8; margin-top:2px; display:flex; justify-content:space-between;">
-                  <span>💧 8 pcs × 4 L/h drippers/valve</span>
-                  <span>⬆️ Max 32 L/h per Line</span>
+                  <span>💧 8 pcs × 1.5 L/h drippers/valve</span>
+                  <span>⬆️ Max 12.0 L/h per Line</span>
                 </div>
               </div>
 
@@ -5875,7 +5876,7 @@
               ? Number(realZ.plc_son_ortlama)
               : (avgMoist !== null && avgMoist !== undefined ? Math.round(Number(avgMoist)) : null))
           : null;
-        const nominalFlowLpm = Number(cfgZ.nominal_flow_lpm ?? realZ?.nominal_flow_lpm ?? 0.5333);
+        const nominalFlowLpm = Number(cfgZ.nominal_flow_lpm ?? realZ?.nominal_flow_lpm ?? 0.200);
         const nominalFlowLph = Number((nominalFlowLpm * 60.0).toFixed(1));
         const totalWaterLiters = Number(cfgZ.total_water_liters ?? realZ?.total_water_liters ?? 0.0);
         const totalOpenSeconds = Number(cfgZ.total_open_seconds ?? realZ?.total_open_seconds ?? 0.0);
@@ -5975,7 +5976,7 @@
 
       const openCnt = zonesToRender.filter(z => z.valve_open === true).length;
       const grandTotalLiters = zonesToRender.reduce((acc, z) => acc + Number(z.total_water_liters || 0), 0);
-      const grandFlowLph = zonesToRender.reduce((acc, z) => acc + (z.valve_open ? Number(z.nominal_flow_lph || 32.0) : 0), 0);
+      const grandFlowLph = zonesToRender.reduce((acc, z) => acc + (z.valve_open ? Number(z.nominal_flow_lph || 12.0) : 0), 0);
       document.getElementById('kpiValValves').textContent = `${openCnt} / 8 ON`;
       if (document.getElementById('topTotalLitersVal')) {
         document.getElementById('topTotalLitersVal').textContent = `${grandTotalLiters.toFixed(1)} L (${grandFlowLph.toFixed(0)} L/h active)`;
@@ -6061,9 +6062,9 @@
         const zoneTitle = currentLang === 'tr' ? z.name_tr : z.name_en;
         const pctWidth = z.avg_soil_moisture !== null ? Math.min(100, Math.max(0, Number(z.avg_soil_moisture))) : 0;
         const valveLabel = isOpen ? `🟢💧 VALVE ON (${t('irrigating')})` : `🔴⏹️ VALVE OFF (${t('closed')})`;
-        const nomFlowLph = Number(z.nominal_flow_lph || 32.0).toFixed(1);
+        const nomFlowLph = Number(z.nominal_flow_lph || 12.0).toFixed(1);
         const flowRateLph = isOpen ? nomFlowLph : '0.0';
-        const flowRateLpm = isOpen ? Number(z.nominal_flow_lpm || 0.5333).toFixed(2) : '0.00';
+        const flowRateLpm = isOpen ? Number(z.nominal_flow_lpm || 0.200).toFixed(2) : '0.00';
         const totalLiters = Number(z.total_water_liters || 0).toFixed(2);
         const zSensors = z.sensor_ids.map(id => sensorsList.find(s => s.sensor_id === id)).filter(Boolean);
         const perSensorMoist = zSensors.map(s => `<a href="javascript:void(0)" onclick="openPlotDetailsPage(${s.sensor_id})" style="color:var(--primary); text-decoration:underline; font-weight:800;" title="Click for Plot ${s.soil_name} History">${s.soil_name}: ${fmtVal(s.soil_moisture, '%', 1)}</a>`).join(' • ');
@@ -6151,15 +6152,15 @@
                 <div class="value" style="color:#15803d">${fmtVal(z.avg_leaf_temp, ' °C', 1)}</div>
               </div>
             </div>
-            <!-- FLOW METER & DRIPPERS (Max 32 L/h = 8 pcs × 4 L/h drippers running together from Valve) -->
+            <!-- FLOW METER & DRIPPERS (Max 12.0 L/h = 8 pcs × 1.5 L/h drippers running together from Valve) -->
             <div class="flow-meter-widget ${isOpen ? 'flowing' : ''}">
               <div class="flow-meter-header">
-                <span class="flow-meter-title">🌊 Line Flow (8 pcs × 4 L/h Drippers • Valve ${z.valve_tag})</span>
+                <span class="flow-meter-title">🌊 Line Flow (8 pcs × 1.5 L/h Drippers • Valve ${z.valve_tag})</span>
                 <span class="flow-meter-badge">Max ${nomFlowLph} L/h</span>
               </div>
               <div class="flow-meter-metrics">
                 <div class="flow-meter-metric">
-                  <div class="lbl">Live Flow (8 × 4 L/h Drippers)</div>
+                  <div class="lbl">Live Flow (8 × 1.5 L/h Drippers)</div>
                   <div class="val" style="color:${isOpen ? '#15803d' : '#475569'};">${flowRateLph} L/h <span style="font-size:0.7rem; color:#64748b;">(${flowRateLpm} L/m)</span></div>
                 </div>
                 <div class="flow-meter-metric">
@@ -6168,7 +6169,7 @@
                 </div>
               </div>
               <div style="display:flex; justify-content:space-between; align-items:center; font-size:0.65rem; color:#475569; margin-top:2px;">
-                <span>8 pcs × 4 L/h drippers/valve • Max: <b>${nomFlowLph} L/h (${Number(z.nominal_flow_lpm || 0.5333).toFixed(2)} L/min)</b></span>
+                <span>8 pcs × 1.5 L/h drippers/valve • Max: <b>${nomFlowLph} L/h (${Number(z.nominal_flow_lpm || 0.200).toFixed(2)} L/min)</b></span>
                 <button class="btn secondary" style="padding:2px 7px; font-size:0.64rem;" onclick="promptFlowMeterCalibration(${z.zone_id})">⚙️ Calibrate / Reset L</button>
               </div>
             </div>
@@ -6236,7 +6237,7 @@
         const zSensors = z.sensor_ids.map(id => sensorsList.find(s => s.sensor_id === id)).filter(Boolean);
         const avgM = fmtVal(z.avg_soil_moisture, '%', 1);
         const sonM = z.plc_son_ortlama !== null ? `${z.plc_son_ortlama}%` : '—';
-        const flowRateLph = isOpen ? Number(z.nominal_flow_lph || 32.0).toFixed(1) : '0.0';
+        const flowRateLph = isOpen ? Number(z.nominal_flow_lph || 12.0).toFixed(1) : '0.0';
         const totalLiters = Number(z.total_water_liters || 0).toFixed(1);
         return `
           <div class="hmi-zone-col" style="border-color:${isAuto ? '#10b98188' : '#f59e0b88'};">
@@ -6279,9 +6280,9 @@
                 </div>
               `).join('')}
             </div>
-            <!-- FLOW METER & DRIPPERS (Max 32 L/h = 8 pcs × 4 L/h drippers) ON HMI -->
+            <!-- FLOW METER & DRIPPERS (Max 12.0 L/h = 8 pcs × 1.5 L/h drippers) ON HMI -->
             <div style="background:#0f172a; border:1px dashed #38bdf8; border-radius:8px; padding:6px 10px; display:flex; justify-content:space-between; align-items:center; font-size:0.7rem; color:#e2e8f0;">
-              <span>🌊 <strong>8×4 L/h Drippers (Max 32 L/h):</strong> ${flowRateLph} L/h</span>
+              <span>🌊 <strong>8×1.5 L/h Drippers (Max 12.0 L/h):</strong> ${flowRateLph} L/h</span>
               <span style="color:#38bdf8; font-weight:900;">Total: ${totalLiters} L</span>
             </div>
             <!-- HMI TOUCH BUTTONS (GREEN = VALVE ON, RED = VALVE OFF) -->
@@ -7219,8 +7220,8 @@
 
       const isOpen = z.valve_open === true;
       const isAuto = z.auto_mode === true;
-      const flowRateLph = isOpen ? Number(z.nominal_flow_lph || 32.0).toFixed(1) : '0.0';
-      const flowRateLpm = isOpen ? Number(z.nominal_flow_lpm || 0.5333).toFixed(2) : '0.00';
+      const flowRateLph = isOpen ? Number(z.nominal_flow_lph || 12.0).toFixed(1) : '0.0';
+      const flowRateLpm = isOpen ? Number(z.nominal_flow_lpm || 0.200).toFixed(2) : '0.00';
       const totalLiters = Number(z.total_water_liters || 0).toFixed(2);
       const fmTxt = document.getElementById('detFlowMeterText');
       if (fmTxt) {
@@ -7618,29 +7619,40 @@
 
       // 3. Optional Valve-ON Irrigation Vertical Highlight Bands
       if (detailsHighlightOpts.valveBand) {
+        let lastOnLabelX = -999;
         series.forEach((pt, idx) => {
           if (pt.valve_open === true) {
             const cx = xAt(idx);
-            const bandW = isBarLayout ? slotW : Math.max(8, plotW / Math.max(1, series.length - 1));
+            const bandW = isBarLayout ? slotW : Math.max(4, Math.min(14, plotW / Math.max(1, series.length - 1) * 1.4));
             ctx.save();
-            ctx.fillStyle = 'rgba(14, 165, 233, 0.14)';
+            ctx.fillStyle = 'rgba(14, 165, 233, 0.16)';
             ctx.fillRect(Math.max(padL, cx - bandW / 2), padT, Math.min(bandW, W - padR - Math.max(padL, cx - bandW / 2)), plotH);
-            ctx.fillStyle = '#38bdf8';
-            ctx.font = 'bold 9px Inter, sans-serif';
-            if (series.length <= 36 || idx % Math.ceil(series.length / 18) === 0) {
-              ctx.fillText('💧ON', cx - 12, padT + 11);
+            const prevOpen = idx > 0 && series[idx - 1]?.valve_open === true;
+            if (!prevOpen && (cx - lastOnLabelX >= 34)) {
+              ctx.fillStyle = '#38bdf8';
+              ctx.font = 'bold 9px Inter, sans-serif';
+              ctx.fillText('💧ON', Math.max(padL + 1, Math.min(W - padR - 26, cx - 12)), padT + 11);
+              lastOnLabelX = cx;
             }
             ctx.restore();
           }
         });
       }
 
+      // Dynamic EC scale so both 0 mM Control (~1000-1900 uS/cm) and 80 mM NaCl (~3400-5600 uS/cm)
+      // display crisp unclipped sawtooth waves cleanly positioned in the 30%-64% visual band (like Line 4)
+      const maxRawEc = series.reduce((mx, pt) => {
+        const v = Number(pt.soil_ec ?? pt.avg_soil_ec ?? 0);
+        return Number.isFinite(v) && v > mx ? v : mx;
+      }, 0);
+      const ecScaleFactor = maxRawEc > 2400 ? (1.0 / 90.0) : (1.0 / 30.0);
+
       // Active Sensor Series Configurations
       const activeSpecs = [];
-      if (detailsChartMetrics.moisture) activeSpecs.push({ key: 'moisture', keys: ['soil_moisture', 'avg_soil_moisture'], scale: 1.0, color: '#38bdf8', fillTop: 'rgba(56, 189, 248, 0.42)', fillBot: 'rgba(56, 189, 248, 0.02)', width: 3.2, label: 'Moist', unit: '%', dec: 1 });
-      if (detailsChartMetrics.temp) activeSpecs.push({ key: 'temp', keys: ['soil_temp', 'avg_soil_temp'], scale: 1.0, color: '#fbbf24', fillTop: 'rgba(251, 191, 36, 0.25)', fillBot: 'rgba(251, 191, 36, 0.01)', width: 2.4, label: 'Soil T', unit: '°C', dec: 1 });
-      if (detailsChartMetrics.leafH) activeSpecs.push({ key: 'leafH', keys: ['leaf_humidity', 'avg_leaf_humidity'], scale: 1.0, color: '#34d399', fillTop: 'rgba(52, 211, 153, 0.25)', fillBot: 'rgba(52, 211, 153, 0.01)', width: 2.4, label: 'Leaf H', unit: '%', dec: 1 });
-      if (detailsChartMetrics.ec) activeSpecs.push({ key: 'ec', keys: ['soil_ec', 'avg_soil_ec'], scale: 0.05, color: '#c084fc', fillTop: 'rgba(192, 132, 252, 0.22)', fillBot: 'rgba(192, 132, 252, 0.01)', width: 2.0, label: 'EC', unit: ' µS', dec: 0 });
+      if (detailsChartMetrics.moisture) activeSpecs.push({ key: 'moisture', keys: ['soil_moisture', 'avg_soil_moisture'], scale: 1.0, color: '#38bdf8', fillTop: 'rgba(56, 189, 248, 0.42)', fillBot: 'rgba(56, 189, 248, 0.02)', width: 3.0, label: 'Moist', unit: '%', dec: 1 });
+      if (detailsChartMetrics.temp) activeSpecs.push({ key: 'temp', keys: ['soil_temp', 'avg_soil_temp'], scale: 1.0, color: '#fbbf24', fillTop: 'rgba(251, 191, 36, 0.25)', fillBot: 'rgba(251, 191, 36, 0.01)', width: 2.2, label: 'Soil T', unit: '°C', dec: 1 });
+      if (detailsChartMetrics.leafH) activeSpecs.push({ key: 'leafH', keys: ['leaf_humidity', 'avg_leaf_humidity'], scale: 1.0, color: '#34d399', fillTop: 'rgba(52, 211, 153, 0.25)', fillBot: 'rgba(52, 211, 153, 0.01)', width: 2.2, label: 'Leaf H', unit: '%', dec: 1 });
+      if (detailsChartMetrics.ec) activeSpecs.push({ key: 'ec', keys: ['soil_ec', 'avg_soil_ec'], scale: ecScaleFactor, color: '#c084fc', fillTop: 'rgba(192, 132, 252, 0.22)', fillBot: 'rgba(192, 132, 252, 0.01)', width: 2.0, label: 'EC', unit: ' µS', dec: 0 });
       if (detailsChartMetrics.ph) activeSpecs.push({ key: 'ph', keys: ['soil_ph', 'avg_soil_ph'], scale: 10.0, color: '#f472b6', fillTop: 'rgba(244, 114, 182, 0.22)', fillBot: 'rgba(244, 114, 182, 0.01)', width: 2.0, label: 'pH', unit: '', dec: 2 });
 
       // Helper to extract valid points for a sensor spec
@@ -7656,15 +7668,19 @@
         return pts;
       };
 
-      // Helper to draw smooth curve path through points
+      // Helper to draw crisp sawtooth needle rises on rapid jumps while keeping smooth concave dry-downs
       const traceSmoothPath = (pts) => {
         if (!pts.length) return;
         ctx.moveTo(pts[0].x, pts[0].y);
         for (let i = 0; i < pts.length - 1; i++) {
           const p0 = pts[i];
           const p1 = pts[i + 1];
-          const midX = (p0.x + p1.x) / 2;
-          ctx.bezierCurveTo(midX, p0.y, midX, p1.y, p1.x, p1.y);
+          if (Math.abs(p1.y - p0.y) > 16 || (p1.x - p0.x) < 4.5) {
+            ctx.lineTo(p1.x, p1.y);
+          } else {
+            const midX = (p0.x + p1.x) / 2;
+            ctx.bezierCurveTo(midX, p0.y, midX, p1.y, p1.x, p1.y);
+          }
         }
       };
 
@@ -8117,11 +8133,11 @@
       tbody.innerHTML = zones.map(z => {
         const isAuto = z.auto_mode === true;
         const isOpen = z.valve_open === true;
-        const flowRateLph = isOpen ? Number(z.nominal_flow_lph || 32.0).toFixed(1) : '0.0';
+        const flowRateLph = isOpen ? Number(z.nominal_flow_lph || 12.0).toFixed(1) : '0.0';
         const totalL = Number(z.total_water_liters || 0).toFixed(1);
         return `
           <tr>
-            <td><strong>🚰 Line ${z.zone_id} (Zone ${z.zone_id})</strong><br/><span style="font-size:0.68rem; color:#0284c7; font-weight:800;">🌊 8×4 L/h Drippers (Max 32 L/h): ${flowRateLph} L/h • Total: ${totalL} L</span></td>
+            <td><strong>🚰 Line ${z.zone_id} (Zone ${z.zone_id})</strong><br/><span style="font-size:0.68rem; color:#0284c7; font-weight:800;">🌊 8×1.5 L/h Drippers (Max 12.0 L/h): ${flowRateLph} L/h • Total: ${totalL} L</span></td>
             <td>Plots <strong>R${z.sensor_ids.join(', R')}</strong> (Leaf <code>R${z.sensor_ids.join('_L, R')}_L</code>)</td>
             <td><code>${z.valve_tag}</code> / Relay <code>${z.relay_tag}</code></td>
             <td style="font-weight:900; color:var(--primary); font-size:0.9rem;">${fmtVal(z.avg_soil_moisture, '%', 1)}</td>
@@ -8258,17 +8274,17 @@
     async function promptFlowMeterCalibration(zoneId) {
       if (!requirePinForWrite(`calibrate Line ${zoneId} flow meter`)) return;
       const z = (lastZonesRendered || []).find(item => item.zone_id === zoneId) || {};
-      const curLph = Number(z.nominal_flow_lph ?? ((z.nominal_flow_lpm ?? 0.5333) * 60.0)).toFixed(1);
+      const curLph = Number(z.nominal_flow_lph ?? ((z.nominal_flow_lpm ?? 0.200) * 60.0)).toFixed(1);
       const curTotal = Number(z.total_water_liters ?? 0.0).toFixed(2);
       const newLphStr = prompt(
         `🌊 Line ${zoneId} Dripper & Flow Calibration\n\n` +
-        `Dripper Design: 8 pcs × 4 L/h drippers running together from a single Solenoid Valve = Max 32.0 L/h per line (0.533 L/min).\n` +
+        `Dripper Design: 8 pcs × 1.5 L/h drippers running together from a single Solenoid Valve = Max 12.0 L/h per line (0.200 L/min).\n` +
         `System calculates water supplied from Valve ON duration × Max Line Flow Rate (L/h).\n\n` +
-        `Enter Max Line Water Flow Rate (L/h) for Line ${zoneId} (default 32.0 L/h for 8 × 4 L/h drippers):`,
+        `Enter Max Line Water Flow Rate (L/h) for Line ${zoneId} (default 12.0 L/h for 8 × 1.5 L/h drippers):`,
         curLph
       );
       if (newLphStr === null) return;
-      const newLph = Math.max(3.0, Math.min(1800.0, parseFloat(newLphStr) || 32.0));
+      const newLph = Math.max(3.0, Math.min(1800.0, parseFloat(newLphStr) || 12.0));
       const newLpm = Number((newLph / 60.0).toFixed(4));
 
       const newTotalStr = prompt(
@@ -8619,7 +8635,7 @@
         document.getElementById("trtSaltApplied").checked = true;
         document.getElementById("trtNaclMm").value = "50";
         document.getElementById("trtSuppliedEc").value = "7500";
-        document.getElementById("trtNotes").value = "80 mM NaCl (2.922 g/L, ~7,500 uS/cm) salinized nutrient solution (Urea + K2SO4 matched)";
+        document.getElementById("trtNotes").value = "80 mM NaCl (4.675 g/L, ~7,500 uS/cm) salinized nutrient solution (Urea + K2SO4 matched)";
       } else if (preset === "control_ns") {
         document.getElementById("trtZoneId").value = "1";
         document.getElementById("trtCode").value = "I-C-0";
@@ -10032,7 +10048,7 @@
               <li><strong>Line 2 (<code>I-C-H2S</code>, Plots R2, R10, R18):</strong> Non-saline + Exogenous H2S Donor (<code>0 mM NaCl</code>, <code>25 uM NaHS</code>, <code>0 mL/L LIQHUMUS</code>).</li>
               <li><strong>Line 3 (<code>I-C-HS</code>, Plots R3, R11, R19):</strong> Non-saline + Humic Substance (<code>0 mM NaCl</code>, <code>0 uM NaHS</code>, <code>4.0 mL/L LIQHUMUS Liquid 18 NK</code>).</li>
               <li><strong>Line 4 (<code>I-C-H2S+HS</code>, Plots R4, R12, R20):</strong> Non-saline + Combined Biostimulants (<code>0 mM NaCl</code>, <code>25 uM NaHS</code> + <code>4.0 mL/L LIQHUMUS NK</code>).</li>
-              <li><strong>Line 5 (<code>I-S-0</code>, Plots R5, R13, R21):</strong> Salinized Control (<code>80 mM NaCl</code> [<code>2.922 g/L</code>], target solution EC <code>7,500 uS/cm</code>, <code>0 uM NaHS</code>, <code>0 mL/L LIQHUMUS</code>).</li>
+              <li><strong>Line 5 (<code>I-S-0</code>, Plots R5, R13, R21):</strong> Salinized Control (<code>80 mM NaCl</code> [<code>4.675 g/L</code>], target solution EC <code>7,500 uS/cm</code>, <code>0 uM NaHS</code>, <code>0 mL/L LIQHUMUS</code>).</li>
               <li><strong>Line 6 (<code>I-S-H2S</code>, Plots R6, R14, R22):</strong> Salinized + Exogenous H2S Rescue (<code>80 mM NaCl</code> + <code>25 uM NaHS</code>).</li>
               <li><strong>Line 7 (<code>I-S-HS</code>, Plots R7, R15, R23):</strong> Salinized + Humic Substance Rescue (<code>80 mM NaCl</code> + <code>4.0 mL/L LIQHUMUS NK</code>).</li>
               <li><strong>Line 8 (<code>I-S-H2S+HS</code>, Plots R8, R16, R24):</strong> Salinized + Synergistic Co-Application (<code>80 mM NaCl</code> + <code>25 uM NaHS</code> + <code>4.0 mL/L LIQHUMUS NK</code>).</li>
@@ -10136,7 +10152,7 @@
               <li><strong>Hat 2 (<code>I-C-H2S</code>, R2, R10, R18):</strong> Tuzsuz + Ekzojen H2S Donörü (<code>0 mM NaCl</code>, <code>25 uM NaHS</code>, <code>0 mL/L LIQHUMUS</code>).</li>
               <li><strong>Hat 3 (<code>I-C-HS</code>, R3, R11, R19):</strong> Tuzsuz + Hümik Madde (<code>0 mM NaCl</code>, <code>0 uM NaHS</code>, <code>4.0 mL/L LIQHUMUS Liquid 18 NK</code>).</li>
               <li><strong>Hat 4 (<code>I-C-H2S+HS</code>, R4, R12, R20):</strong> Tuzsuz + Kombine Biyostimülant (<code>0 mM NaCl</code>, <code>25 uM NaHS</code> + <code>4.0 mL/L LIQHUMUS NK</code>).</li>
-              <li><strong>Hat 5 (<code>I-S-0</code>, R5, R13, R21):</strong> Tuzlu Kontrol (<code>80 mM NaCl</code> [<code>2.922 g/L</code>], hedef EC <code>7.500 uS/cm</code>, <code>0 uM NaHS</code>, <code>0 mL/L LIQHUMUS</code>).</li>
+              <li><strong>Hat 5 (<code>I-S-0</code>, R5, R13, R21):</strong> Tuzlu Kontrol (<code>80 mM NaCl</code> [<code>4.675 g/L</code>], hedef EC <code>7.500 uS/cm</code>, <code>0 uM NaHS</code>, <code>0 mL/L LIQHUMUS</code>).</li>
               <li><strong>Hat 6 (<code>I-S-H2S</code>, R6, R14, R22):</strong> Tuzlu + Ekzojen H2S İyileştirmesi (<code>80 mM NaCl</code> + <code>25 uM NaHS</code>).</li>
               <li><strong>Hat 7 (<code>I-S-HS</code>, R7, R15, R23):</strong> Tuzlu + Hümik Madde İyileştirmesi (<code>80 mM NaCl</code> + <code>4.0 mL/L LIQHUMUS NK</code>).</li>
               <li><strong>Hat 8 (<code>I-S-H2S+HS</code>, R8, R16, R24):</strong> Tuzlu + Sinerjik Birlikte Uygulama (<code>80 mM NaCl</code> + <code>25 uM NaHS</code> + <code>4.0 mL/L LIQHUMUS NK</code>).</li>
@@ -10209,17 +10225,17 @@
         chartTitles: [
           ["১. ২৪-প্লট স্পেশিয়াল স্ট্রেস ও ভাইটালিটি হিটম্যাপ ম্যাট্রিক্স (৮ লাইন × ৩ রেপ্লিকেট R1–R24)", "কম্পোজিট PSI (0–100), পোর ECp (dS/m), CWSI এবং +2.0 deg C পাতার তাপমাত্রা বিচ্যুতি অনুযায়ী রঙিন"],
           ["৫. ৬-অক্ষ বায়োফিজিক্যাল স্ট্রেস রাডার স্পাইডার চার্ট (লবণাক্ততা বনাম বায়োস্টিমুল্যান্ট লাইন)", "S_moisture, S_salinity, S_pH, S_salt_ratio, S_canopy_temp এবং S_leaf_vpd (0–100) এর তুলনা"],
-          ["২. ৮টি লাইনে কম্পোজিট প্ল্যান্ট স্ট্রেস ইনডেক্স (PSI) বনাম প্ল্যান্ট ভাইটালিটি ইনডেক্স (PVI)", "লবণমুক্ত (জোন ১–৪) এবং ৫০ mM NaCl লবণাক্ত লাইনের (জোন ৫–৮) গ্রুপকৃত বার তুলনা"],
-          ["৬. বায়োস্টিমুল্যান্ট স্ট্রেস রিকভারি ইনডেক্স (SRI %) ও লবণ কন্ট্রোলের (I-S-0) তুলনায় PSI হ্রাস", "NaHS (লাইন ৬), LIQHUMUS (লাইন ৭) এবং NaHS+LIQHUMUS (লাইন ৮) কীভাবে ৫০ mM NaCl স্ট্রেস কমায়"],
+          ["২. ৮টি লাইনে কম্পোজিট প্ল্যান্ট স্ট্রেস ইনডেক্স (PSI) বনাম প্ল্যান্ট ভাইটালিটি ইনডেক্স (PVI)", "লবণমুক্ত (জোন ১–৪) এবং ৮০ mM NaCl লবণাক্ত লাইনের (জোন ৫–৮) গ্রুপকৃত বার তুলনা"],
+          ["৬. বায়োস্টিমুল্যান্ট স্ট্রেস রিকভারি ইনডেক্স (SRI %) ও লবণ কন্ট্রোলের (I-S-0) তুলনায় PSI হ্রাস", "NaHS (লাইন ৬), LIQHUMUS (লাইন ৭) এবং NaHS+LIQHUMUS (লাইন ৮) কীভাবে ৮০ mM NaCl স্ট্রেস কমায়"],
           ["৩. Maas-Hoffman লবণাক্ততা ফলন সম্ভাবনা রেখা ও Hilhorst পোর-ওয়াটার EC (ECp)", "টমেটো থ্রেশহোল্ড ECt = 2.5 dS/m • লক্ষ্যমাত্রা 2.3 dS/m (কন্ট্রোল) ও 7.5 dS/m (80 mM NaCl)"],
           ["৭. ক্যানোপি সাইক্রোমেট্রিক ফেজ স্পেস (পাতার তাপমাত্রা বনাম পাতার আর্দ্রতা ও VPD জোন)", "অনলাইন টমেটো লিফ সেন্সর (Slave 101–124) অপটিমাল VPD (0.5–1.2 kPa) ও স্ট্রেস জোনের বিপরীতে"],
           ["৮. Jackson CWSI বেসলাইন ডায়াগ্রাম (ক্যানোপি-রুট Delta T বনাম পাতার VPD)", "Delta T (T_leaf - T_soil) লোয়ার বেসলাইন (LL: 0.45 - 1.35*VPD) ও আপার লিমিট (UL = +3.8 C) এর মধ্যে"],
           ["৯. কার্যকর রুট-জোন pH ও তাপমাত্রার বিপরীতে H2S / HS- সাম্যাবস্থা স্পিসিয়েশন কার্ভ", "NaHS লাইনগুলোতে % আণবিক H2S(aq) এবং সক্রিয় uM H2S প্রদর্শনকারী Henderson-Hasselbalch pKa1(T) রেখা"],
           ["৪. ঐতিহাসিক গতিপথ: কম্পোজিট স্ট্রেস (PSI) + ট্রিটমেন্ট ও নোট মার্কার", "H2S / LIQHUMUS / NaCl প্রয়োগ এবং পিন করা রিসার্চ নোটের উল্লম্ব ড্যাশ লাইনসহ টাইম-সিরিজ"],
-          ["১০. ঐতিহাসিক গতিপথ: রুট-জোন পোর-ওয়াটার ECp (dS/m)", "কন্ট্রোল এবং ৫০ mM NaCl লাইনে Hilhorst (2000) পোর-ওয়াটার কন্ডাক্টিভিটি"],
+          ["১০. ঐতিহাসিক গতিপথ: রুট-জোন পোর-ওয়াটার ECp (dS/m)", "কন্ট্রোল এবং ৮০ mM NaCl লাইনে Hilhorst (2000) পোর-ওয়াটার কন্ডাক্টিভিটি"],
           ["১১. ঐতিহাসিক গতিপথ: ক্যানোপি বাউন্ডারি-লেয়ার VPD (kPa)", "সময়ের সাথে ক্যানোপি মাইক্রোক্লাইমেট এবং স্টোমাটাল ট্রান্সপিরেশন চাহিদা"],
           ["১২. পালস-পূর্ব বনাম পালস-পরবর্তী বায়োস্টিমুল্যান্ট রিকভারি কার্ভ (-১২ ঘণ্টা বনাম +২৪/+৪৮/+৭২ ঘণ্টা)", "লগকৃত 25 uM NaHS এবং 4.0 mL/L LIQHUMUS প্রয়োগের পর PSI রিকভারি"],
-          ["১৩. ফ্যাক্টোরিয়াল সিনার্জি ইন্টারঅ্যাকশন প্লট (80 mM NaCl × 25 uM NaHS × 4.0 mL/L LIQHUMUS)", "কন্ট্রোল, NaHS, LIQHUMUS এবং কম্বো জুড়ে ০ mM বনাম ৫০ mM NaCl এর দ্বিমুখী ইন্টারঅ্যাকশন ঢাল"],
+          ["১৩. ফ্যাক্টোরিয়াল সিনার্জি ইন্টারঅ্যাকশন প্লট (80 mM NaCl × 25 uM NaHS × 4.0 mL/L LIQHUMUS)", "কন্ট্রোল, NaHS, LIQHUMUS এবং কম্বো জুড়ে ০ mM বনাম ৮০ mM NaCl এর দ্বিমুখী ইন্টারঅ্যাকশন ঢাল"],
           ["১৪. ২৪-ঘণ্টা ডায়ার্নাল স্ট্রেস সাইকেল প্রোফাইল (০০:০০–২৩:০০ ঘণ্টাভিত্তিক গড়)", "বিভিন্ন লাইনে দুপুরের স্টোমাটাল ক্লোজার পিক (১১:০০–১৫:০০) বনাম রাতের টার্গর রিকভারি চিহ্নিত করে"],
           ["১৫. লাইন-অভ্যন্তরীণ রেপ্লিকেট বিস্তার (Rep 1–3) ও +2.0 deg C লিফ সেন্সর অ্যানোমালি ডিটেক্টর", "প্রতি লাইনে ৩টি প্লটের সর্বনিম্ন/গড়/সর্বোচ্চ বিস্তার এবং > 2.0 C বিচ্যুত পাতার সেন্সর হাইলাইট করে"],
           ["১৬. পোর-ওয়াটার ECp বনাম CWSI লিনিয়ার রিগ্রেশন (R2) ও কিউমুলেটিভ স্ট্রেস ডিগ্রি-আওয়ার্স (SDH)", "বামে: রুট-টু-ক্যানোপি কাপলিং স্ক্যাটার ও OLS রিগ্রেশন | ডানে: প্রতি লাইনে কিউমুলেটিভ SDH ইন্টিগ্রাল"]
@@ -10227,7 +10243,7 @@
         profilesHead: "⚙️ ৮-লাইন পরীক্ষামূলক ট্রিটমেন্ট প্রোফাইল ও রেফারেন্স মাটির pH কনফিগারেশন",
         profilesSub: "প্রতিটি সেচ লাইনের (জোন ১–৮) জন্য নির্ধারিত NaCl (mM), NaHS (uM), LIQHUMUS (mL/L) এবং রেফারেন্স মাটির pH আপডেট করুন।",
         methodHead: "📖 বিস্তারিত উপকরণ ও পদ্ধতি এবং বায়োফিজিক্যাল মডেলিং মেথডোলজি",
-        methodSub: "পিএইচডি এক্সপেরিমেন্ট ২ প্রোটোকল, ৪৮-নোড RS485 Modbus RTU টেলিমেট্রি আর্কিটেকচার ও তাপগতিবিদ্যা সমীকরণ (আতাতুর্ক বিশ্ববিদ্যালয় কৃষি অনুষদ — টমেটো ৫০ mM NaCl x ২৫ uM NaHS x ৪.০ mL/L LIQHUMUS গবেষণা)।",
+        methodSub: "পিএইচডি এক্সপেরিমেন্ট ২ প্রোটোকল, ৪৮-নোড RS485 Modbus RTU টেলিমেট্রি আর্কিটেকচার ও তাপগতিবিদ্যা সমীকরণ (আতাতুর্ক বিশ্ববিদ্যালয় কৃষি অনুষদ — টমেটো ৮০ mM NaCl x ২৫ uM NaHS x ৪.০ mL/L LIQHUMUS গবেষণা)।",
         methodBadge: "এক্সপেরিমেন্ট ২ প্রোটোকল ও গাণিতিক কাঠামো",
         methodCards: [
           {
@@ -10239,7 +10255,7 @@
               <li><strong>লাইন ২ (<code>I-C-H2S</code>, R2, R10, R18):</strong> লবণমুক্ত + <code>25 uM NaHS</code>।</li>
               <li><strong>লাইন ৩ (<code>I-C-HS</code>, R3, R11, R19):</strong> লবণমুক্ত + <code>4.0 mL/L LIQHUMUS Liquid 18 NK</code>।</li>
               <li><strong>লাইন ৪ (<code>I-C-H2S+HS</code>, R4, R12, R20):</strong> লবণমুক্ত + <code>25 uM NaHS</code> + <code>4.0 mL/L LIQHUMUS NK</code>।</li>
-              <li><strong>লাইন ৫ (<code>I-S-0</code>, R5, R13, R21):</strong> লবণাক্ত কন্ট্রোল (<code>80 mM NaCl</code> [<code>2.922 g/L</code>], লক্ষ্য EC <code>7,500 uS/cm</code>)।</li>
+              <li><strong>লাইন ৫ (<code>I-S-0</code>, R5, R13, R21):</strong> লবণাক্ত কন্ট্রোল (<code>80 mM NaCl</code> [<code>4.675 g/L</code>], লক্ষ্য EC <code>7,500 uS/cm</code>)।</li>
               <li><strong>লাইন ৬ (<code>I-S-H2S</code>, R6, R14, R22):</strong> <code>80 mM NaCl</code> + <code>25 uM NaHS</code>।</li>
               <li><strong>লাইন ৭ (<code>I-S-HS</code>, R7, R15, R23):</strong> <code>80 mM NaCl</code> + <code>4.0 mL/L LIQHUMUS NK</code>।</li>
               <li><strong>লাইন ৮ (<code>I-S-H2S+HS</code>, R8, R16, R24):</strong> <code>80 mM NaCl</code> + <code>25 uM NaHS</code> + <code>4.0 mL/L LIQHUMUS NK</code>।</li>
@@ -10340,7 +10356,7 @@
               <li><strong>الخط 2 (<code>I-C-H2S</code>، القطع R2, R10, R18):</strong> غير مالح + <code>25 uM NaHS</code>.</li>
               <li><strong>الخط 3 (<code>I-C-HS</code>، القطع R3, R11, R19):</strong> غير مالح + <code>4.0 mL/L LIQHUMUS Liquid 18 NK</code>.</li>
               <li><strong>الخط 4 (<code>I-C-H2S+HS</code>، القطع R4, R12, R20):</strong> غير مالح + <code>25 uM NaHS</code> + <code>4.0 mL/L LIQHUMUS NK</code>.</li>
-              <li><strong>الخط 5 (<code>I-S-0</code>، القطع R5, R13, R21):</strong> شاهد مالح (<code>80 mM NaCl</code> [<code>2.922 g/L</code>]، EC المستهدف <code>7,500 uS/cm</code>).</li>
+              <li><strong>الخط 5 (<code>I-S-0</code>، القطع R5, R13, R21):</strong> شاهد مالح (<code>80 mM NaCl</code> [<code>4.675 g/L</code>]، EC المستهدف <code>7,500 uS/cm</code>).</li>
               <li><strong>الخط 6 (<code>I-S-H2S</code>، القطع R6, R14, R22):</strong> <code>80 mM NaCl</code> + <code>25 uM NaHS</code>.</li>
               <li><strong>الخط 7 (<code>I-S-HS</code>، القطع R7, R15, R23):</strong> <code>80 mM NaCl</code> + <code>4.0 mL/L LIQHUMUS NK</code>.</li>
               <li><strong>الخط 8 (<code>I-S-H2S+HS</code>، القطع R8, R16, R24):</strong> <code>80 mM NaCl</code> + <code>25 uM NaHS</code> + <code>4.0 mL/L LIQHUMUS NK</code>.</li>
@@ -10847,10 +10863,10 @@
         bn: "⬅️ মূল ৮-লাইন ড্যাশবোর্ডে ফিরে যান",
         ar: "⬅️ العودة إلى لوحة الخطوط الـ 8 الرئيسية"
       },
-      "⚙️ Dripper Flow (8 × 4 L/h = Max 32 L/h)": {
-        tr: "⚙️ Damlatıcı Debisi (8 × 4 L/sa = Maks 32 L/sa)",
-        bn: "⚙️ ড্রিপার প্রবাহ (৮ × ৪ লি./ঘণ্টা = সর্বোচ্চ ৩২ লি./ঘণ্টা)",
-        ar: "⚙️ تدفق المنقطات (8 × 4 لتر/ساعة = أقصى 32 لتر/ساعة)"
+      "⚙️ Calibrated Dripper Flow (8 × 1.5 L/h = 12.0 L/h)": {
+        tr: "⚙️ Kalibreli Damlatıcı Debisi (8 × 1.5 L/sa = 12.0 L/sa)",
+        bn: "⚙️ ক্যালিব্রেটেড ড্রিপার প্রবাহ (৮ × ১.৫ লি./ঘণ্টা = ১২.০ লি./ঘণ্টা)",
+        ar: "⚙️ تدفق المنقطات المعاير (8 × 1.5 لتر/ساعة = 12.0 لتر/ساعة)"
       },
       "⚙️ Calibrate": {
         tr: "⚙️ Kalibre Et",

@@ -91,25 +91,22 @@ class HMIPendriveScraper:
             pass
 
     def get_detected_usb_drives(self) -> List[str]:
-        """Detect all removable USB storage drives and drives E: through Z:."""
+        """Detect all removable USB storage drives (DRIVE_REMOVABLE == 2 only, excluding Google Drive G:)."""
         detected: List[str] = []
         try:
             bitmask = ctypes.windll.kernel32.GetLogicalDrives()
             for letter in range(ord("A"), ord("Z") + 1):
                 char = chr(letter)
+                if char in ("A", "B", "C", "D", "G"):
+                    continue
                 if bitmask & (1 << (letter - ord("A"))):
                     drv_path = f"{char}:\\"
                     dtype = ctypes.windll.kernel32.GetDriveTypeW(drv_path)
-                    # DRIVE_REMOVABLE = 2, or letter between E and Z (user flash drive / portable disk)
-                    if dtype == 2 or char in "EFGHIJKLMNOPQRSTUVWXYZ":
-                        if os.path.exists(drv_path):
-                            detected.append(drv_path)
+                    # Strictly DRIVE_REMOVABLE = 2 (physical USB flash drive)
+                    if dtype == 2 and os.path.exists(drv_path):
+                        detected.append(drv_path)
         except Exception:
-            # Fallback drive scan
-            for char in "EFGHIJKLMNOPQRSTUVWXYZ":
-                drv_path = f"{char}:\\"
-                if os.path.exists(drv_path):
-                    detected.append(drv_path)
+            pass
 
         self.last_detected_drives = detected
         return detected
@@ -349,6 +346,16 @@ class HMIPendriveScraper:
                 })
 
             batch_id = row.get("batch_id") or str(uuid.uuid4())
+            has_any_sensor_reading = any(
+                s.get("soil_moisture") is not None
+                or s.get("soil_ec") is not None
+                or s.get("soil_temp") is not None
+                or s.get("leaf_humidity") is not None
+                for s in sensors_data
+            )
+            if not has_any_sensor_reading:
+                continue
+
             snapshot = {
                 "batch_id": batch_id,
                 "recorded_at": ts_str,

@@ -22,7 +22,7 @@ os.environ["DATABASE_URL"] = f"sqlite:///{_tmp_db.name}"
 
 from app import database as db
 from app.main import app
-from app.plc_map import EC_REGISTERS, SALT_REGISTERS, SENSORS, ZONES
+from app.plc_map import EC_REGISTERS, PH_REGISTERS, SALT_REGISTERS, SENSORS, ZONES
 from local_buffer_sync import LocalEdgeSyncQueue
 from plc_modbus_client import GLC196RModbusDriver, decode_ieee754_float, encode_ieee754_float
 
@@ -51,11 +51,11 @@ def test_hardware_register_map_matches_plc_csv():
     assert SENSORS[24]["leaf_humidity_reg"] == 2189
     assert SENSORS[24]["leaf_temp_reg"] == 2191
 
-    # Check non-sequential EC and Salt registers from CSV
-    assert EC_REGISTERS[1] == 3 and SALT_REGISTERS[1] == 4
-    assert EC_REGISTERS[3] == 81 and SALT_REGISTERS[3] == 37
+    # Check non-sequential EC and Soil pH registers from CSV (R*_salt tags poll sensor reg 40004 = Soil pH x 10)
+    assert EC_REGISTERS[1] == 3 and PH_REGISTERS[1] == 4 and SALT_REGISTERS[1] is None
+    assert EC_REGISTERS[3] == 81 and PH_REGISTERS[3] == 37
     assert EC_REGISTERS[14] == 91 and EC_REGISTERS[15] == 92
-    assert EC_REGISTERS[24] == 82 and SALT_REGISTERS[24] == 38
+    assert EC_REGISTERS[24] == 82 and PH_REGISTERS[24] == 38
 
     # Check vana6=7 and vana7=6 coil mapping from CSV & remapped physical solenoid relays
     assert ZONES[6]["valve_tag"] == "vana6" and ZONES[6]["valve_coil"] == 7

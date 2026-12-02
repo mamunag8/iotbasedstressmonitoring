@@ -112,18 +112,30 @@ class GLC196RModbusDriver:
     def _pdu_addr(self, csv_addr: int) -> int:
         return max(0, csv_addr - 1) if self.one_based_pdu else csv_addr
 
+    def _create_plc_socket(self, port: int, timeout: float = 1.5) -> socket.socket:
+        """Create a TCP socket to the PLC, binding to local 192.168.1.100 if available to bypass VPN hijacking."""
+        s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        s.settimeout(timeout)
+        if self.plc_ip.startswith("192.168.1."):
+            try:
+                s.bind(("192.168.1.100", 0))
+            except Exception:
+                pass
+        s.connect((self.plc_ip, port))
+        return s
+
     def check_ports(self) -> Dict[str, Any]:
         """Check both GMTSuite service port (23) and Modbus TCP port (502) on the PLC."""
         p23 = False
         p502 = False
         try:
-            with socket.create_connection((self.plc_ip, 23), timeout=0.8) as s23:
+            with self._create_plc_socket(23, timeout=0.8):
                 p23 = True
         except Exception:
             p23 = False
 
         try:
-            with socket.create_connection((self.plc_ip, self.plc_port), timeout=0.8) as s502:
+            with self._create_plc_socket(self.plc_port, timeout=0.8):
                 p502 = True
         except Exception:
             p502 = False
@@ -171,9 +183,7 @@ class GLC196RModbusDriver:
     # -------------------------------------------------------------------------
     def _open_port23_session(self) -> Optional[socket.socket]:
         try:
-            s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-            s.settimeout(2.5)
-            s.connect((self.plc_ip, 23))
+            s = self._create_plc_socket(23, timeout=2.5)
             time.sleep(0.06)
             s.recv(1024)
             s.sendall(f"{self.admin_password}\r\n".encode("ascii"))
@@ -322,7 +332,11 @@ class GLC196RModbusDriver:
                 raw_shum = unpack_u16(soil_word_res[w_base + 0])
                 raw_stmp = unpack_i16(soil_word_res[w_base + 1])
                 ec_val = unpack_u16(soil_word_res[w_base + 2])
-                salt_val = unpack_u16(soil_word_res[w_base + 3])
+                # Renke RS-ECTHPH-N01-TR-1 Manual V1.2: PLC word R*_salt reads reg 40004 (0x0003) = Soil pH x 10 (30..90)
+                raw_ph = unpack_u16(soil_word_res[w_base + 3])
+                ph_val: Optional[float] = round(raw_ph / 10.0, 2) if 30 <= raw_ph <= 95 else None
+                # Standard Renke 0x0023 salinity coefficient (0.55 * EC in uS/cm -> mg/L)
+                salt_val: Optional[int] = int(round(ec_val * 0.55)) if ec_val is not None else None
 
                 lw_base = (n - 1) * 2
                 raw_lhum = unpack_u16(leaf_word_res[lw_base + 0])
@@ -345,7 +359,7 @@ class GLC196RModbusDriver:
                     "soil_temp": s_tmp,
                     "soil_ec": ec_val,
                     "soil_salt": salt_val,
-                    "soil_ph": None,
+                    "soil_ph": ph_val,
                     "leaf_humidity": l_hum,
                     "leaf_temp": l_tmp,
                 })
@@ -568,11 +582,17 @@ class GLC196RModbusDriver:
         sensors_list: List[Dict[str, Any]] = []
         for n in range(1, 25):
             sdef = SENSORS[n]
+            ec_val = get_hr_16(sdef["ec_reg"])
             ph_val: Optional[float] = None
             if sdef.get("ph_reg") is not None:
                 raw_ph = get_hr_16(sdef["ph_reg"])
-                if raw_ph is not None:
+                if raw_ph is not None and 30 <= raw_ph <= 95:
                     ph_val = round(raw_ph / 10.0, 2)
+            salt_val: Optional[int] = (
+                get_hr_16(sdef["salt_reg"])
+                if sdef.get("salt_reg") is not None
+                else (int(round(ec_val * 0.55)) if ec_val is not None else None)
+            )
 
             sensors_list.append({
                 "sensor_id": n,
@@ -583,8 +603,8 @@ class GLC196RModbusDriver:
                 "leaf_slave_id": sdef["leaf_slave_id"],
                 "soil_moisture": get_hr_float(sdef["humidity_reg"]),
                 "soil_temp": get_hr_float(sdef["temp_reg"]),
-                "soil_ec": get_hr_16(sdef["ec_reg"]),
-                "soil_salt": get_hr_16(sdef["salt_reg"]),
+                "soil_ec": ec_val,
+                "soil_salt": salt_val,
                 "soil_ph": ph_val,
                 "leaf_humidity": get_hr_float(sdef["leaf_humidity_reg"]),
                 "leaf_temp": get_hr_float(sdef["leaf_temp_reg"]),

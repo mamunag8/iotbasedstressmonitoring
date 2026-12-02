@@ -51,15 +51,18 @@ EC_REGISTERS: Dict[int, int] = {
     19: 87, 20: 86, 21: 85, 22: 84, 23: 83, 24: 82,
 }
 
-SALT_REGISTERS: Dict[int, int] = {
+# Verified from Renke RS-ECTHPH-N01-TR-1 Manual V1.2 (pp. 4, 10-11) & ladder.c (lines 3232-3268):
+# In PLC(196R).gpf, tags R1_salt..R24_salt poll Modbus register 40004 (0x0003) on all 24 RS485 sensors,
+# which is Soil pH (x10, range 3.0-9.0 pH -> raw 30-90), NOT Salinity.
+# Register 40005 (0x0004, Salinity mg/L = EC * 0.55 per reg 0x0023 default 55) is not polled separately.
+PH_REGISTERS: Dict[int, Optional[int]] = {
     1: 4,   2: 8,   3: 37,  4: 36,  5: 35,  6: 34,
     7: 33,  8: 32,  9: 31,  10: 52, 11: 51, 12: 50,
     13: 49, 14: 48, 15: 47, 16: 46, 17: 45, 18: 44,
     19: 43, 20: 42, 21: 41, 22: 40, 23: 39, 24: 38,
 }
 
-# In PLC(196R).gpf, Soil pH (register 40005 on RS485 sensor) is NOT polled in COM2 and has no 4X register assigned.
-PH_REGISTERS: Dict[int, Optional[int]] = {n: None for n in range(1, 25)}
+SALT_REGISTERS: Dict[int, Optional[int]] = {n: None for n in range(1, 25)}
 
 # Hardware Water Flow Meter & Solenoid Valve Specifications (Verified from Greenhouse Photos 2026-11-03)
 # Photo: D:\PhD at Ataturk\PhD Thesis\2nd Research data\photos\WhatsApp Image 2026-11-03 at 10.02.41 AM.jpeg
@@ -98,7 +101,7 @@ ZONES: Dict[int, ZoneDefinition] = {
         "sum_tag_2": "ortlama_1_9_17",
         "avg_tag": "son_ortlama_1_9_17",
         "default_min_moisture": 50.0,
-        "default_max_moisture": 70.0,
+        "default_max_moisture": 80.0,
     },
     2: {
         "zone_id": 2,
@@ -115,7 +118,7 @@ ZONES: Dict[int, ZoneDefinition] = {
         "sum_tag_2": "ortlama_2_10_18",
         "avg_tag": "son_ortlama_2_10_18",
         "default_min_moisture": 50.0,
-        "default_max_moisture": 70.0,
+        "default_max_moisture": 80.0,
     },
     3: {
         "zone_id": 3,
@@ -132,7 +135,7 @@ ZONES: Dict[int, ZoneDefinition] = {
         "sum_tag_2": "ortlama_3_11_19",
         "avg_tag": "son_ortlama_3_11_19",
         "default_min_moisture": 50.0,
-        "default_max_moisture": 70.0,
+        "default_max_moisture": 80.0,
     },
     4: {
         "zone_id": 4,
@@ -149,7 +152,7 @@ ZONES: Dict[int, ZoneDefinition] = {
         "sum_tag_2": "ortlama_4_12_20",
         "avg_tag": "son_ortlama_4_12_20",
         "default_min_moisture": 50.0,
-        "default_max_moisture": 70.0,
+        "default_max_moisture": 80.0,
     },
     5: {
         "zone_id": 5,
@@ -166,7 +169,7 @@ ZONES: Dict[int, ZoneDefinition] = {
         "sum_tag_2": "ortlama_5_13_21",
         "avg_tag": "son_ortlama_5_13_21",
         "default_min_moisture": 50.0,
-        "default_max_moisture": 70.0,
+        "default_max_moisture": 80.0,
     },
     6: {
         "zone_id": 6,
@@ -183,7 +186,7 @@ ZONES: Dict[int, ZoneDefinition] = {
         "sum_tag_2": "ortlama_6_14_22",
         "avg_tag": "son_ortlama_6_14_22",
         "default_min_moisture": 50.0,
-        "default_max_moisture": 70.0,
+        "default_max_moisture": 80.0,
     },
     7: {
         "zone_id": 7,
@@ -200,7 +203,7 @@ ZONES: Dict[int, ZoneDefinition] = {
         "sum_tag_2": "ortlama_7_15_23",
         "avg_tag": "son_ortlama_7_15_23",
         "default_min_moisture": 50.0,
-        "default_max_moisture": 70.0,
+        "default_max_moisture": 80.0,
     },
     8: {
         "zone_id": 8,
@@ -217,7 +220,7 @@ ZONES: Dict[int, ZoneDefinition] = {
         "sum_tag_2": "ortlama_8_16_24",
         "avg_tag": "son_ortlama_8_16_24",
         "default_min_moisture": 50.0,
-        "default_max_moisture": 70.0,
+        "default_max_moisture": 80.0,
     },
 }
 

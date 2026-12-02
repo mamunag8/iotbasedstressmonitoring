@@ -74,14 +74,16 @@ class LocalEdgeSyncQueue:
         conn.close()
 
     def purge_simulated(self) -> int:
-        """Delete any previously stored demo/simulated batches so only real PLC/HMI hardware data remains."""
+        """Delete any previously stored demo/simulated or all-null sensor batches so only real PLC/HMI hardware data remains."""
         conn = sqlite3.connect(self.db_path)
         cur = conn.execute("SELECT batch_id, payload_json FROM offline_queue")
         to_del: List[str] = []
         for bid, pjson in cur.fetchall():
             try:
                 p = json.loads(pjson)
-                if p.get("source") not in ("plc_hardware_196r", "hmi_pendrive") or not p.get("plc_online"):
+                sensors = p.get("sensors") or []
+                has_valid_sensor = any(s.get("soil_moisture") is not None for s in sensors)
+                if p.get("source") not in ("plc_hardware_196r", "hmi_pendrive") or not p.get("plc_online") or not has_valid_sensor:
                     to_del.append(bid)
             except Exception:
                 to_del.append(bid)
@@ -93,7 +95,12 @@ class LocalEdgeSyncQueue:
         return len(to_del)
 
     def enqueue(self, batch: Dict[str, Any]) -> None:
-        if not batch.get("plc_online") or batch.get("source") not in ("plc_hardware_196r", "hmi_pendrive"):
+        sensors = batch.get("sensors") or []
+        if (
+            not batch.get("plc_online")
+            or batch.get("source") not in ("plc_hardware_196r", "hmi_pendrive")
+            or not any(s.get("soil_moisture") is not None for s in sensors)
+        ):
             return
         conn = sqlite3.connect(self.db_path)
         cur = conn.execute(
@@ -239,11 +246,11 @@ async def sync_unsent_to_cloud(
     Uploads unsent real PLC records to the Cloud Server if internet is available,
     and executes any pending remote valve commands when the PLC is connected.
     """
-    unsynced = queue.get_unsynced(limit=150)
+    unsynced = queue.get_unsynced(limit=15)
     is_plc_live = int(bool(plc_online_now if plc_online_now is not None else (driver.port23_open or driver.port502_open)))
     is_hmi_live = int(bool(hmi_usb_now)) if hmi_usb_now is not None else 0
 
-    async with httpx.AsyncClient(timeout=6.0) as client:
+    async with httpx.AsyncClient(timeout=20.0) as client:
         for base_url in _candidate_cloud_urls(cloud_url):
             try:
                 if unsynced:

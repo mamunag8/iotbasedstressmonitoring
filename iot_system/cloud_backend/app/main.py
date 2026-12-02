@@ -723,6 +723,27 @@ async def list_zones():
     return {"zones": db.get_zone_configs()}
 
 
+@app.get("/api/v1/water-balance")
+async def get_water_balance_api():
+    """Returns the TİK-Committee Shared 8-Tank (3 x 80 L = 240 L/tank) IoT + Manual Water & Leaching Balance."""
+    return {
+        "tank_protocol": "3 refills x 80 L = 240 L max prepared per 100 L treatment tank (serving 4 IoT + 4 Manual planters)",
+        "rows": db.get_water_balance_summary(),
+        "zone_configs": db.get_zone_configs(),
+    }
+
+
+@app.post("/api/v1/admin/reconcile-clean-data")
+async def admin_reconcile_clean_data(request: Request):
+    """PIN-protected endpoint to trigger full idempotent QA/QC sensor calibration & water-balance reconciliation."""
+    pin = (request.headers.get("x-operator-pin") or "").strip().lower()
+    expected = os.getenv("OPERATOR_SECURITY_PIN", "atauniiot").strip().lower()
+    if pin != expected:
+        raise HTTPException(status_code=403, detail="Invalid Operator Security PIN")
+    res = db.force_reconcile_clean_data()
+    return {"status": "ok", **res, "water_balance": db.get_water_balance_summary()}
+
+
 @app.post("/api/v1/control/valve")
 async def control_valve(req: ValveControlRequest):
     cmd = db.queue_control_command(
@@ -1206,8 +1227,8 @@ async def export_excel(
         ws_stats.append([
             f"Zone {st['zone_id']}",
             st["valve_tag"],
-            "YF-S201 (1-30 L/min)",
-            round(float(zcfg.get("nominal_flow_lpm", 2.0)), 2),
+            "Calibrated Drip Line (8 x 1.5 L/h = 12.0 L/h)",
+            round(float(zcfg.get("nominal_flow_lpm", 0.200)), 3),
             round(float(zcfg.get("total_water_liters", 0.0)), 2),
             st["sample_count"],
             _fmt_cell(st.get("min_moisture")),
@@ -1373,6 +1394,49 @@ async def export_excel(
             n.get("content", ""),
             n.get("author", ""),
             n.get("updated_at", ""),
+        ])
+
+    # Sheet 8: Shared 100 L Tank Water Balance (IoT + Manual Planters, 3 x 80 L = 240 L Budget)
+    ws_wb = wb.create_sheet(title="Shared_Tank_Water_Budget")
+    wb_headers = [
+        "Tank / Line ID", "Treatment Group", "IoT Code", "Manual Code", "NaCl (mM)",
+        "Tank Refill Schedule", "Total Tank Prepared (L)",
+        "IoT 4 Planters Used (L)", "Manual 4 Planters Used (L)",
+        "Combined Tank Withdrawn (L)", "Tank Reserve Remaining (L)",
+        "IoT Active Cycles (N)", "IoT Valve Open Hours (h)",
+        "IoT Water (L/planter)", "Manual Water (L/planter)",
+        "IoT Water (L/plant/day)", "Manual Water (L/plant/day)",
+        "IoT Leaching Fraction (%)", "Manual Leaching Fraction (%)",
+        "IoT Crop ETc (L/plant/day)", "Manual Crop ETc (L/plant/day)",
+    ]
+    ws_wb.append(wb_headers)
+    for cell in ws_wb[1]:
+        cell.fill = header_fill
+        cell.font = header_font
+
+    for w in db.get_water_balance_summary():
+        ws_wb.append([
+            f"Tank T{w['zone_id']} / Line {w['zone_id']}",
+            w.get("treatment_no", ""),
+            w.get("code_iot", ""),
+            w.get("code_manual", ""),
+            w.get("nacl_mm", 0.0),
+            w.get("tank_refills_desc", "3 x 80 L"),
+            round(float(w.get("tank_prepared_liters", 240.0)), 1),
+            round(float(w.get("iot_4planters_liters", 0.0)), 2),
+            round(float(w.get("manual_4planters_liters", 0.0)), 2),
+            round(float(w.get("total_tank_used_liters", 0.0)), 2),
+            round(float(w.get("tank_remaining_liters", 0.0)), 2),
+            int(w.get("iot_irrigations_count", 0)),
+            round(float(w.get("iot_open_hours", 0.0)), 2),
+            round(float(w.get("iot_l_per_planter", 0.0)), 2),
+            round(float(w.get("manual_l_per_planter", 0.0)), 2),
+            round(float(w.get("iot_l_per_plant_day", 0.0)), 3),
+            round(float(w.get("manual_l_per_plant_day", 0.0)), 3),
+            round(float(w.get("iot_drainage_pct", 0.0)), 1),
+            round(float(w.get("manual_drainage_pct", 0.0)), 1),
+            round(float(w.get("iot_etc_l_plant_day", 0.0)), 3),
+            round(float(w.get("manual_etc_l_plant_day", 0.0)), 3),
         ])
 
     stream = io.BytesIO()

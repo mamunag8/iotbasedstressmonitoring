@@ -297,6 +297,7 @@ PARAMETER_CATALOG: List[Dict[str, Any]] = [
     {"key": "hh_leaf_rh_pct", "category": "handheld_sensor", "label_en": "Handheld Leaf RH", "label_tr": "El Sensoru Yaprak Nemi", "unit": "%", "min": 5.0, "max": 100.0, "decimals": 1, "ai_profile": "generic_lcd"},
 
     # 5. Daily Water Supply & Tray Drainage Balance (ATC EC/TDS & pH Meters)
+    {"key": "cumulative_water_l", "category": "drainage", "label_en": "Cumulative Irrigation Supplied (31d)", "label_tr": "Toplam Verilen Sulama Suyu (31 Gun)", "unit": "L/planter", "min": 1.0, "max": 500.0, "decimals": 2, "ai_profile": "generic_lcd"},
     {"key": "water_supplied_ml", "category": "drainage", "label_en": "Supplied Solution Volume", "label_tr": "Verilen Cozelti Hacmi", "unit": "mL", "min": 10.0, "max": 25000.0, "decimals": 0, "ai_profile": "generic_lcd"},
     {"key": "drainage_volume_ml", "category": "drainage", "label_en": "Collected Drainage Volume", "label_tr": "Toplanan Drenaj Hacmi", "unit": "mL", "min": 0.0, "max": 20000.0, "decimals": 0, "ai_profile": "generic_lcd"},
     {"key": "drainage_fraction_pct", "category": "drainage", "label_en": "Drainage Fraction", "label_tr": "Drenaj Orani", "unit": "%", "min": 0.0, "max": 100.0, "decimals": 1, "ai_profile": "generic_lcd"},
@@ -953,9 +954,9 @@ def update_measurement(record_id: str, updates: Dict[str, Any]) -> Optional[Dict
         final_val = float(updates["final_value"])
         if manual_val is None and ai_val is None:
             manual_val = final_val
-    elif manual_val is not None:
+    elif "manual_value" in updates and manual_val is not None:
         final_val = manual_val
-    elif ai_val is not None:
+    elif "ai_value" in updates and ai_val is not None:
         final_val = ai_val
     else:
         final_val = float(existing["final_value"])
