@@ -6829,7 +6829,7 @@ fn188();
         avg_arr[z] = z_word;
     }
 
-    // 7. Hysteresis Control (<= 40% ON / >= 75% OFF) + 25-Min Dry-Tank Cutoff & 45-Min Soak Timer
+    // 7. Hysteresis Control (<= 60% ON / >= 75% OFF) + 25-Min Dry-Tank Cutoff & 45-Min Soak Timer
     U8 cur_sb4 = SB[4] ? 1 : 0;
     U8 sec_tick = (cur_sb4 != s_prev_sb4) ? 1 : 0;
     s_prev_sb4 = cur_sb4;
@@ -6847,7 +6847,7 @@ fn188();
             s_zone_soak_sec[z] = 0;
             if (vana_arr[z]) {
                 init_prev |= (1 << z);
-                if (mem->QP[qp_idx[z]] || avg_arr[z] <= 40) {
+                if (mem->QP[qp_idx[z]] || avg_arr[z] <= 60) {
                     init_auto |= (1 << z);
                 }
             }
@@ -6866,7 +6866,7 @@ fn188();
             if (!prv_v) {
                 s_zone_on_sec[z] = 0;
                 s_zone_soak_sec[z] = 0;
-                if (avg_arr[z] <= 40) auto_mask |= bit;
+                if (avg_arr[z] <= 60) auto_mask |= bit;
                 else auto_mask &= ~bit;
             }
             if (sec_tick) {
@@ -6883,7 +6883,7 @@ fn188();
                 auto_mask &= ~bit;
                 s_zone_on_sec[z] = 0;
                 s_zone_soak_sec[z] = 2700;
-            } else if (avg_arr[z] <= 40 && s_zone_soak_sec[z] == 0) {
+            } else if (avg_arr[z] <= 60 && s_zone_soak_sec[z] == 0) {
                 auto_mask |= bit;
             }
             mem->QP[qp_idx[z]] = (auto_mask & bit) ? 1 : 0;

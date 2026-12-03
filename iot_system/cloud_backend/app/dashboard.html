@@ -3090,7 +3090,7 @@
             <div style="display:flex; flex-wrap:wrap; gap:12px; font-size:0.73rem; font-weight:800; align-items:center;">
               <span style="color:#94a3b8; font-size:0.68rem; text-transform:uppercase; font-weight:900;">Highlights:</span>
               <label style="cursor:pointer; color:#7dd3fc; display:inline-flex; align-items:center; gap:4px;"><input type="checkbox" checked onchange="toggleDetailsHighlightOpt('peaks', this.checked)" /> 🎯 Peak / Min Badges</label>
-              <label style="cursor:pointer; color:#86efac; display:inline-flex; align-items:center; gap:4px;"><input type="checkbox" checked onchange="toggleDetailsHighlightOpt('targetZone', this.checked)" /> 🟩 40%–75% Target Band</label>
+              <label style="cursor:pointer; color:#86efac; display:inline-flex; align-items:center; gap:4px;"><input type="checkbox" checked onchange="toggleDetailsHighlightOpt('targetZone', this.checked)" /> 🟩 60%–75% Target Band</label>
               <label style="cursor:pointer; color:#67e8f9; display:inline-flex; align-items:center; gap:4px;"><input type="checkbox" checked onchange="toggleDetailsHighlightOpt('valveBand', this.checked)" /> 💧 Valve-ON Shading</label>
               <label style="cursor:pointer; color:#fde047; display:inline-flex; align-items:center; gap:4px;"><input type="checkbox" checked onchange="toggleDetailsHighlightOpt('dataLabels', this.checked)" /> 🔢 Value Labels</label>
             </div>
@@ -3343,8 +3343,8 @@
         <div class="filter-grid" style="margin-top:14px;">
           <div class="filter-field">
             <label>💧 Auto Start Irrigation When Moisture ≤ (%)</label>
-            <input type="number" id="setDefMinMoist" value="40" min="5" max="95" step="1" />
-            <span style="font-size:0.68rem; color:var(--text-muted);">Default PLC Rule: ≤ 40% opens solenoid valve</span>
+            <input type="number" id="setDefMinMoist" value="60" min="5" max="95" step="1" />
+            <span style="font-size:0.68rem; color:var(--text-muted);">Default PLC Rule: ≤ 60% opens solenoid valve</span>
           </div>
           <div class="filter-field">
             <label>⏹️ Auto Stop Irrigation When Moisture ≥ (%)</label>
@@ -3415,7 +3415,7 @@
               🔬 PLC (GLC-196R) &amp; HMI (GHS-070E) Sensor Calibration &amp; Valve Protection Rules
             </h3>
             <p style="font-size:0.77rem; color:#334155; margin-top:2px;">
-              Unified QA/QC &amp; actuator rules for problematic raw RS485 sensor readings: <strong>Moisture ≤ 40% ON / ≥ 75% OFF</strong>, galvanic <strong>Soil pH</strong> air-gap rail repair, <strong>Spectrum #2958 +3.85 °C</strong> temp offset, <strong>Hilhorst EC</strong> &amp; 0-dropout hold, 3-probe outlier exclusion, and <strong>25-min Max Continuous Valve ON</strong> dry-tank protection.
+              Unified QA/QC &amp; actuator rules for problematic raw RS485 sensor readings: <strong>Moisture ≤ 60% ON / ≥ 75% OFF</strong>, galvanic <strong>Soil pH</strong> air-gap rail repair, <strong>Spectrum #2958 +3.85 °C</strong> temp offset, <strong>Hilhorst EC</strong> &amp; 0-dropout hold, 3-probe outlier exclusion, and <strong>25-min Max Continuous Valve ON</strong> dry-tank protection.
             </p>
           </div>
           <div style="display:flex; gap:8px; flex-wrap:wrap;">
@@ -3435,8 +3435,8 @@
           </div>
           <div class="filter-field">
             <label>💧 Valve AUTO ON Moisture ≤ (%)</label>
-            <input type="number" id="calMinMoistOn" value="40" min="10" max="90" step="0.5" />
-            <span style="font-size:0.68rem; color:var(--text-muted);">Rule 3: Opens solenoid when <code>son_ortlama ≤ 40%</code></span>
+            <input type="number" id="calMinMoistOn" value="60" min="10" max="90" step="0.5" />
+            <span style="font-size:0.68rem; color:var(--text-muted);">Rule 3: Opens solenoid when <code>son_ortlama ≤ 60%</code></span>
           </div>
           <div class="filter-field">
             <label>⏹️ Valve AUTO OFF Moisture ≥ (%)</label>
@@ -7688,7 +7688,7 @@
       // 1. Optional 40% - 75% Target Optimal Root-Zone Moisture Band
       if (detailsHighlightOpts.targetZone) {
         const bandOff = Number((window.calibrationRulesState && window.calibrationRulesState.max_moisture_off_pct) || 75);
-        const bandOn = Number((window.calibrationRulesState && window.calibrationRulesState.min_moisture_on_pct) || 40);
+        const bandOn = Number((window.calibrationRulesState && window.calibrationRulesState.min_moisture_on_pct) || 60);
         const yOff = yAt(bandOff);
         const yOn = yAt(bandOn);
         ctx.save();
@@ -8237,7 +8237,7 @@
       if (document.getElementById('setAutoSyncClock')) document.getElementById('setAutoSyncClock').value = String(settings.auto_sync_plc_clock ?? 1);
     }
 
-    window.calibrationRulesState = { min_moisture_on_pct: 40.0, max_moisture_off_pct: 75.0 };
+    window.calibrationRulesState = { min_moisture_on_pct: 60.0, max_moisture_off_pct: 75.0 };
 
     function applyCalibrationRulesToUi(cal) {
       if (!cal) return;
@@ -11188,7 +11188,7 @@
       "● Soil pH (×10)": { tr: "● Toprak pH (×10)", bn: "● মাটির pH (×10)", ar: "● حموضة التربة pH (×10)" },
       "Highlights:": { tr: "Vurgular:", bn: "হাইলাইট:", ar: "الإبرازات:" },
       "🎯 Peak / Min Badges": { tr: "🎯 Maks / Min Etiketleri", bn: "🎯 সর্বোচ্চ / সর্বনিম্ন ব্যাজ", ar: "🎯 شارات القمة / القاع" },
-      "🟩 40%–75% Target Band": { tr: "🟩 %40–%75 Hedef Bandı", bn: "🟩 ৪০%–৭৫% লক্ষ্যমাত্রা ব্যান্ড", ar: "🟩 نطاق الهدف 40%–75%" },
+      "🟩 60%–75% Target Band": { tr: "🟩 %60–%75 Hedef Bandı", bn: "🟩 ৬০%–৭৫% লক্ষ্যমাত্রা ব্যান্ড", ar: "🟩 نطاق الهدف 60%–75%" },
       "💧 Valve-ON Shading": { tr: "💧 Vana-AÇIK Gölgeleme", bn: "💧 ভালভ-চালু শেডিং", ar: "💧 تظليل فتح الصمام" },
       "🔢 Value Labels": { tr: "🔢 Değer Etiketleri", bn: "🔢 সংখ্যার লেবেল", ar: "🔢 تسميات القيم" },
       "💡 Hover anywhere on the high-contrast graph below to inspect exact timestamp, sensor telemetry, and floating HUD card.": {

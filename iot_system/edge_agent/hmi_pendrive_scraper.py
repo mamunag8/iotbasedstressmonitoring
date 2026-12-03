@@ -343,7 +343,7 @@ class HMIPendriveScraper:
                     "relay_tag": f"QP0{zid-1}",
                     "valve_open": v_open,
                     "auto_mode": a_mode,
-                    "min_moisture": 40.0,
+                    "min_moisture": 60.0,
                     "max_moisture": 75.0,
                     "avg_soil_moisture": avg_sm,
                     "avg_soil_temp": avg_st,

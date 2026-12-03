@@ -122,11 +122,11 @@ class FlowMeterUpdateRequest(BaseModel):
 
 class SystemSettingsUpdateRequest(BaseModel):
     save_interval_sec: int = Field(60, ge=10, le=86400)
-    default_min_moisture: float = Field(40.0, ge=5.0, le=95.0)
+    default_min_moisture: float = Field(60.0, ge=5.0, le=95.0)
     default_max_moisture: float = Field(75.0, ge=10.0, le=100.0)
     global_auto_mode: bool = True
     high_ec_alarm_threshold: int = Field(6500, ge=100, le=20000)
-    low_moisture_alarm_threshold: float = Field(32.0, ge=5.0, le=90.0)
+    low_moisture_alarm_threshold: float = Field(45.0, ge=5.0, le=90.0)
     high_temp_alarm_threshold: float = Field(35.0, ge=10.0, le=70.0)
     auto_sync_plc_clock: bool = True
     apply_to_all_zones: bool = False
@@ -136,7 +136,7 @@ class SystemSettingsUpdateRequest(BaseModel):
 
 class SensorCalibrationRulesUpdateRequest(BaseModel):
     enabled: Optional[bool] = True
-    min_moisture_on_pct: Optional[float] = Field(40.0, ge=10.0, le=90.0)
+    min_moisture_on_pct: Optional[float] = Field(60.0, ge=10.0, le=90.0)
     max_moisture_off_pct: Optional[float] = Field(75.0, ge=20.0, le=99.0)
     vwc_soft_min_pct: Optional[float] = Field(36.0, ge=10.0, le=70.0)
     vwc_soft_max_pct: Optional[float] = Field(78.0, ge=50.0, le=99.0)

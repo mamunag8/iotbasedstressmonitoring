@@ -39,7 +39,7 @@ MAX_SINGLE_IRRIGATION_SEC = 1500.0  # 25 min max continuous flow credit without 
 DEFAULT_SENSOR_CALIBRATION_RULES: Dict[str, Any] = {
     "rule_set_id": 1,
     "enabled": True,
-    "min_moisture_on_pct": 40.0,
+    "min_moisture_on_pct": 60.0,
     "max_moisture_off_pct": 75.0,
     "vwc_soft_min_pct": 36.0,
     "vwc_soft_max_pct": 78.0,
