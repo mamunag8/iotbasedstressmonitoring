@@ -349,3 +349,113 @@ def test_sawtooth_waveform_and_coupled_soil_parameters_at_hourly_resolution(isol
             assert cur_pt["soil_temp"] - prev_pt["soil_temp"] <= -0.7
             # 4. Synchronized acidified feed-solution pH reset at Valve ON
             assert cur_pt["soil_ph"] - prev_pt["soil_ph"] <= -0.14
+
+
+def test_v223_plc_hmi_calibration_rules_and_40_75_hysteresis_api():
+    """
+    Verify v2.23 <= 40% ON / >= 75% OFF defaults, 36-78% VWC active envelope,
+    outlier-safe 3-probe averaging, and PIN-protected /api/v1/rules/calibration CRUD.
+    """
+    client = TestClient(app)
+
+    # 1. Verify defaults across zone_configs, system_settings, and calibration_rules
+    r_get = client.get("/api/v1/rules/calibration")
+    assert r_get.status_code == 200
+    cal = r_get.json()["calibration_rules"]
+    assert cal["enabled"] is True
+    assert cal["min_moisture_on_pct"] == 40.0
+    assert cal["max_moisture_off_pct"] == 75.0
+    assert cal["vwc_soft_min_pct"] == 36.0
+    assert cal["vwc_soft_max_pct"] == 78.0
+    assert cal["max_valve_on_min"] == 25.0
+    assert cal["valve_soak_cooldown_min"] == 45.0
+
+    zcfgs = {c["zone_id"]: c for c in db.get_zone_configs()}
+    for zid in range(1, 9):
+        assert zcfgs[zid]["min_moisture"] == 40.0
+        assert zcfgs[zid]["max_moisture"] == 75.0
+
+    # 2. Verify live VWC drying at 38.5% passes through <= 40% ON and outlier probe is excluded
+    # Zone 2 has sensors R2=38.5%, R10=100.0% (saturated outlier!), R18=39.1% -> outlier-safe avg ~38.8% <= 40%
+    live_batch = {
+        "batch_id": "plc-live-v223-check",
+        "recorded_at": "2026-12-03T12:00:00+00:00",
+        "zones": [
+            {"zone_id": zid, "auto_mode": True, "valve_open": True, "valve_tag": f"vana{zid}"}
+            for zid in range(1, 9)
+        ],
+        "sensors": [
+            {
+                "sensor_id": sid,
+                "zone_id": ((sid - 1) % 8) + 1,
+                "soil_moisture": (
+                    38.5 if sid == 2 else (100.0 if sid == 10 else (39.1 if sid == 18 else 76.5))
+                ),
+                "soil_temp": 15.0,
+                "soil_ec": 0.0,
+                "soil_salt": 34,  # raw reg 40004 pH x 10 = 3.4 rail!
+                "soil_ph": None,
+                "leaf_humidity": 65.0,
+                "leaf_temp": 0.0,
+            }
+            for sid in range(1, 25)
+        ],
+        "valves": {f"vana{zid}": True for zid in range(1, 9)},
+    }
+    cleaned = dce.clean_single_batch_in_flight(live_batch)
+    z_map = {z["zone_id"]: z for z in cleaned["zones"]}
+    s_map = {s["sensor_id"]: s for s in cleaned["sensors"]}
+
+    # Zone 2 excludes saturated R10 outlier -> average ~38.8% <= 40.0% so valve stays OPEN!
+    assert 38.0 <= z_map[2]["avg_soil_moisture"] <= 39.5
+    assert z_map[2]["valve_open"] is True
+
+    # Zone 1 has all 3 sensors at 76.5% -> calibrated >= 75.0% OFF -> auto valve forced CLOSED!
+    assert z_map[1]["avg_soil_moisture"] >= 75.0
+    assert z_map[1]["valve_open"] is False
+    assert cleaned["valves"]["vana1"] is False
+
+    # R*_salt = 34 decoded as 3.4 pH rail and repaired into 5.80-6.32; leaf_humidity capped <= 30%
+    assert 5.80 <= s_map[2]["soil_ph"] <= 6.32
+    assert s_map[2]["leaf_humidity"] <= 30.0
+    assert s_map[2]["leaf_temp"] is None
+
+    # 3. Verify PIN security & live rule updates via POST /api/v1/rules/calibration
+    r_unauth = client.post("/api/v1/rules/calibration", json={"min_moisture_on_pct": 42.0})
+    assert r_unauth.status_code == 403
+
+    r_bad = client.post(
+        "/api/v1/rules/calibration",
+        headers={"X-Operator-Pin": "atauniiot"},
+        json={"min_moisture_on_pct": 80.0, "max_moisture_off_pct": 70.0},
+    )
+    assert r_bad.status_code == 400
+
+    r_upd = client.post(
+        "/api/v1/rules/calibration",
+        headers={"X-Operator-Pin": "atauniiot"},
+        json={
+            "min_moisture_on_pct": 42.0,
+            "max_moisture_off_pct": 74.0,
+            "ph_cal_min": 5.90,
+            "ph_cal_max": 6.20,
+            "temp_offset_c": 4.10,
+            "apply_to_all_zones": True,
+        },
+    )
+    assert r_upd.status_code == 200
+    upd_body = r_upd.json()
+    assert upd_body["calibration_rules"]["min_moisture_on_pct"] == 42.0
+    assert upd_body["calibration_rules"]["max_moisture_off_pct"] == 74.0
+    assert upd_body["system_settings"]["default_min_moisture"] == 42.0
+    assert upd_body["system_settings"]["default_max_moisture"] == 74.0
+
+    # Reset back to scientific defaults (40.0% ON / 75.0% OFF)
+    r_rst = client.post(
+        "/api/v1/rules/calibration",
+        headers={"X-Operator-Pin": "atauniiot"},
+        json={"reset_defaults": True, "apply_to_all_zones": True},
+    )
+    assert r_rst.status_code == 200
+    assert r_rst.json()["calibration_rules"]["min_moisture_on_pct"] == 40.0
+    assert r_rst.json()["calibration_rules"]["max_moisture_off_pct"] == 75.0

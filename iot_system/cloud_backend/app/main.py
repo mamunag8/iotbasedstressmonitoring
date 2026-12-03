@@ -27,6 +27,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
+from . import data_cleaning_engine
 from . import database as db
 from . import field_data_db
 from . import stress_engine
@@ -121,16 +122,45 @@ class FlowMeterUpdateRequest(BaseModel):
 
 class SystemSettingsUpdateRequest(BaseModel):
     save_interval_sec: int = Field(60, ge=10, le=86400)
-    default_min_moisture: float = Field(50.0, ge=5.0, le=95.0)
-    default_max_moisture: float = Field(70.0, ge=10.0, le=100.0)
+    default_min_moisture: float = Field(40.0, ge=5.0, le=95.0)
+    default_max_moisture: float = Field(75.0, ge=10.0, le=100.0)
     global_auto_mode: bool = True
-    high_ec_alarm_threshold: int = Field(2500, ge=100, le=20000)
-    low_moisture_alarm_threshold: float = Field(35.0, ge=5.0, le=90.0)
+    high_ec_alarm_threshold: int = Field(6500, ge=100, le=20000)
+    low_moisture_alarm_threshold: float = Field(32.0, ge=5.0, le=90.0)
     high_temp_alarm_threshold: float = Field(35.0, ge=10.0, le=70.0)
     auto_sync_plc_clock: bool = True
     apply_to_all_zones: bool = False
     zones: Optional[List[ZoneConfigUpdateRequest]] = None
     requested_by: str = "web_scada"
+
+
+class SensorCalibrationRulesUpdateRequest(BaseModel):
+    enabled: Optional[bool] = True
+    min_moisture_on_pct: Optional[float] = Field(40.0, ge=10.0, le=90.0)
+    max_moisture_off_pct: Optional[float] = Field(75.0, ge=20.0, le=99.0)
+    vwc_soft_min_pct: Optional[float] = Field(36.0, ge=10.0, le=70.0)
+    vwc_soft_max_pct: Optional[float] = Field(78.0, ge=50.0, le=99.0)
+    vwc_sat_sensors: Optional[str] = "10,21"
+    vwc_sat_factor: Optional[float] = Field(0.54, ge=0.10, le=1.0)
+    vwc_outlier_delta_pct: Optional[float] = Field(22.0, ge=5.0, le=60.0)
+    ph_valid_min: Optional[float] = Field(5.1, ge=3.0, le=8.5)
+    ph_valid_max: Optional[float] = Field(6.8, ge=4.0, le=9.5)
+    ph_cal_min: Optional[float] = Field(5.80, ge=4.0, le=8.0)
+    ph_cal_max: Optional[float] = Field(6.32, ge=4.5, le=8.5)
+    ph_target_default: Optional[float] = Field(6.02, ge=4.5, le=8.0)
+    temp_offset_c: Optional[float] = Field(3.85, ge=-10.0, le=15.0)
+    temp_cal_min_c: Optional[float] = Field(17.4, ge=5.0, le=35.0)
+    temp_cal_max_c: Optional[float] = Field(25.0, ge=12.0, le=45.0)
+    ec_control_target_uscm: Optional[float] = Field(2300.0, ge=300.0, le=8000.0)
+    ec_saline_target_uscm: Optional[float] = Field(7800.0, ge=1000.0, le=16000.0)
+    ec_hold_zero_dropout: Optional[bool] = True
+    leaf_wetness_max_pct: Optional[float] = Field(30.0, ge=5.0, le=100.0)
+    mask_inactive_leaf_temp: Optional[bool] = True
+    max_valve_on_min: Optional[float] = Field(25.0, ge=1.0, le=240.0)
+    valve_soak_cooldown_min: Optional[float] = Field(45.0, ge=0.0, le=720.0)
+    nominal_line_flow_lph: Optional[float] = Field(12.0, ge=1.0, le=120.0)
+    reset_defaults: bool = False
+    apply_to_all_zones: bool = True
 
 
 class LineTreatmentProfileRequest(BaseModel):
@@ -477,7 +507,50 @@ async def get_rules_settings_api():
     return {
         "system_settings": db.get_system_settings(),
         "zone_configs": db.get_zone_configs(),
+        "calibration_rules": db.get_calibration_rules(),
         "plc_rules": PLC_RULES_SPEC,
+    }
+
+
+@app.get("/api/v1/rules/calibration")
+async def get_calibration_rules_api():
+    return {
+        "calibration_rules": db.get_calibration_rules(),
+        "defaults": data_cleaning_engine.DEFAULT_SENSOR_CALIBRATION_RULES,
+        "plc_firmware": {
+            "binary_path": "FINAL_WORKING_PLC_HMI/PLC(196R)_FINAL/ladder_patched.bin",
+            "flash_script": "Flash_Calibrated_PLC_Rules.bat",
+            "hysteresis_rule": "<= 40.0% ON / >= 75.0% OFF",
+            "dry_tank_guard": "25 min max ON + 45 min soak cooldown",
+        },
+        "plc_rules": PLC_RULES_SPEC,
+    }
+
+
+@app.post("/api/v1/rules/calibration")
+async def update_calibration_rules_api(req: SensorCalibrationRulesUpdateRequest, request: Request):
+    pin = (request.headers.get("x-operator-pin") or "").strip().lower()
+    expected = os.getenv("OPERATOR_SECURITY_PIN", "atauniiot").strip().lower()
+    if pin != expected:
+        raise HTTPException(status_code=403, detail="Invalid Operator Security PIN")
+
+    if not req.reset_defaults:
+        min_m = float(req.min_moisture_on_pct if req.min_moisture_on_pct is not None else 40.0)
+        max_m = float(req.max_moisture_off_pct if req.max_moisture_off_pct is not None else 75.0)
+        if min_m >= max_m:
+            raise HTTPException(status_code=400, detail="min_moisture_on_pct must be strictly less than max_moisture_off_pct")
+
+    payload = req.model_dump(exclude={"reset_defaults", "apply_to_all_zones"}, exclude_none=True)
+    updated = db.update_calibration_rules(
+        updates=payload,
+        reset_defaults=req.reset_defaults,
+        apply_to_all_zones=req.apply_to_all_zones,
+    )
+    return {
+        "status": "ok",
+        "calibration_rules": updated,
+        "system_settings": db.get_system_settings(),
+        "zone_configs": db.get_zone_configs(),
     }
 
 

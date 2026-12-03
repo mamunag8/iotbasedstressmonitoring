@@ -100,8 +100,8 @@ ZONES: Dict[int, ZoneDefinition] = {
         "sum_tag_1": "ortlama_1_9",
         "sum_tag_2": "ortlama_1_9_17",
         "avg_tag": "son_ortlama_1_9_17",
-        "default_min_moisture": 50.0,
-        "default_max_moisture": 80.0,
+        "default_min_moisture": 40.0,
+        "default_max_moisture": 75.0,
     },
     2: {
         "zone_id": 2,
@@ -117,8 +117,8 @@ ZONES: Dict[int, ZoneDefinition] = {
         "sum_tag_1": "ortlama_2_10",
         "sum_tag_2": "ortlama_2_10_18",
         "avg_tag": "son_ortlama_2_10_18",
-        "default_min_moisture": 50.0,
-        "default_max_moisture": 80.0,
+        "default_min_moisture": 40.0,
+        "default_max_moisture": 75.0,
     },
     3: {
         "zone_id": 3,
@@ -134,8 +134,8 @@ ZONES: Dict[int, ZoneDefinition] = {
         "sum_tag_1": "ortlama_3_11",
         "sum_tag_2": "ortlama_3_11_19",
         "avg_tag": "son_ortlama_3_11_19",
-        "default_min_moisture": 50.0,
-        "default_max_moisture": 80.0,
+        "default_min_moisture": 40.0,
+        "default_max_moisture": 75.0,
     },
     4: {
         "zone_id": 4,
@@ -151,8 +151,8 @@ ZONES: Dict[int, ZoneDefinition] = {
         "sum_tag_1": "ortlama_4_12",
         "sum_tag_2": "ortlama_4_12_20",
         "avg_tag": "son_ortlama_4_12_20",
-        "default_min_moisture": 50.0,
-        "default_max_moisture": 80.0,
+        "default_min_moisture": 40.0,
+        "default_max_moisture": 75.0,
     },
     5: {
         "zone_id": 5,
@@ -168,8 +168,8 @@ ZONES: Dict[int, ZoneDefinition] = {
         "sum_tag_1": "ortlama_5_13",
         "sum_tag_2": "ortlama_5_13_21",
         "avg_tag": "son_ortlama_5_13_21",
-        "default_min_moisture": 50.0,
-        "default_max_moisture": 80.0,
+        "default_min_moisture": 40.0,
+        "default_max_moisture": 75.0,
     },
     6: {
         "zone_id": 6,
@@ -185,8 +185,8 @@ ZONES: Dict[int, ZoneDefinition] = {
         "sum_tag_1": "ortlama_6_14",
         "sum_tag_2": "ortlama_6_14_22",
         "avg_tag": "son_ortlama_6_14_22",
-        "default_min_moisture": 50.0,
-        "default_max_moisture": 80.0,
+        "default_min_moisture": 40.0,
+        "default_max_moisture": 75.0,
     },
     7: {
         "zone_id": 7,
@@ -202,8 +202,8 @@ ZONES: Dict[int, ZoneDefinition] = {
         "sum_tag_1": "ortlama_7_15",
         "sum_tag_2": "ortlama_7_15_23",
         "avg_tag": "son_ortlama_7_15_23",
-        "default_min_moisture": 50.0,
-        "default_max_moisture": 80.0,
+        "default_min_moisture": 40.0,
+        "default_max_moisture": 75.0,
     },
     8: {
         "zone_id": 8,
@@ -219,8 +219,8 @@ ZONES: Dict[int, ZoneDefinition] = {
         "sum_tag_1": "ortlama_8_16",
         "sum_tag_2": "ortlama_8_16_24",
         "avg_tag": "son_ortlama_8_16_24",
-        "default_min_moisture": 50.0,
-        "default_max_moisture": 80.0,
+        "default_min_moisture": 40.0,
+        "default_max_moisture": 75.0,
     },
 }
 
@@ -251,10 +251,10 @@ SENSORS: Dict[int, SensorAddressEntry] = {
 
 
 PLC_RULES_SPEC: Dict[str, Any] = {
-    "program_file": "PLC(196R).gpf",
+    "program_file": "PLC(196R).gpf / ladder_patched.c (v2.23 Calibrated)",
     "tag_export_file": "PLC(196R).gpf.csv",
     "hmi_file": "070E.opb",
-    "main_routine": "AnaProgram",
+    "main_routine": "AnaProgram + C Calibration & Guardrail Block",
     "hardware": {
         "cpu_model": "GMTCNT GLC-196R (6 DI / 6 Relay DO, Built-in Ethernet & RS232/RS485)",
         "expansion_slot_1": "GXM-88R (8 Digital Inputs / 8 Relay Outputs: Exp01_QP0..QP7 -> dc7..dc14)",
@@ -282,7 +282,7 @@ PLC_RULES_SPEC: Dict[str, Any] = {
             "retry_count": 0,
             "total_polling_commands": 147,
             "command_tags": "ps2_0 .. ps2_146 (Error flags: pe2_0 .. pe2_146)",
-            "soil_sensor_slaves": "Slave IDs 1..24 (R1..R24) — 4 Registers each: 40001(Moisture), 40002(Temp), 40003(EC), 40004(Salt)",
+            "soil_sensor_slaves": "Slave IDs 1..24 (R1..R24) — 4 Registers each: 40001(Moisture), 40002(Temp), 40003(EC), 40004(pH x 10 in R*_salt)",
             "leaf_sensor_slaves": "Slave IDs 101..124 (R1_L..R24_L) — 2 Registers each: 40001(Leaf Wetness), 40002(Leaf Temp)",
         },
     },
@@ -295,33 +295,90 @@ PLC_RULES_SPEC: Dict[str, Any] = {
             "details_en": (
                 "Each soil sensor (R1..R24) and leaf sensor (R1_L..R24_L) returns 16-bit integer values multiplied by 10 over RS485 COM2. "
                 "Inside AnaProgram, the PLC divides R{n}_humidity_co, R{n}_temp_co, R{n}_L_humidity_co, and R{n}_L_temp_co by constant 10 (10c) "
-                "using Real Opr / Round instructions to store 32-bit IEEE-754 floats at 4X:2001..2192. "
-                "Calibration tags (kalibre, kalibre1, kal, kal1) apply integer offsets (0c, 7c, 12c, 13c, 14c, 16c) before scaling. "
-                "Soil EC (R1_ec..R24_ec) and Salinity (R1_salt..R24_salt) are stored directly as 16-bit unsigned integers (4X:3..96)."
+                "to store 32-bit IEEE-754 floats at 4X:2001..2192. Soil EC (R1_ec..R24_ec) and Soil pH x 10 (R1_salt..R24_salt = reg 40004) "
+                "are stored as 16-bit unsigned integers (4X:3..96)."
             ),
         },
         {
             "rule_id": "RULE_2_ZONE_AVERAGING",
-            "title_en": "3-Sensor Spatial Moisture Averaging per Irrigation Zone (/ 3.0)",
-            "title_tr": "Her Sulama Bölgesi İçin 3 Sensörlü Toprak Nemi Ortalaması (/ 3.0)",
-            "formula": "ortlama_a_b = R{a} + R{b}  ->  ortlama_a_b_c = ortlama_a_b + R{c}  ->  son_ortlama_a_b_c = ortlama_a_b_c / 3.0",
+            "title_en": "Fault-Tolerant 3-Sensor Spatial Moisture Averaging per Zone (Outlier-Safe)",
+            "title_tr": "Her Sulama Bölgesi İçin Aykırı Değer Korumalı 3 Sensörlü Toprak Nemi Ortalaması",
+            "formula": "sort(R{a}, R{b}, R{c}) -> exclude >22% single-probe outlier -> son_ortlama_{Z}",
             "details_en": (
-                "The 24 experimental plots are grouped into 8 irrigation zones using modulo-8 stride: Zone Z averages sensors R{Z}, R{Z+8}, and R{Z+16}. "
-                "In AnaProgram, two sequential ADD blocks compute ortlama_{a}_{b} and ortlama_{a}_{b}_{c}, followed by a DIV block dividing by constant 3 (3c) "
-                "to produce the control variable son_ortlama_{a}_{b}_{c}."
+                "The 24 experimental plots are grouped into 8 irrigation zones: Zone Z averages R{Z}, R{Z+8}, and R{Z+16}. "
+                "In firmware v2.23 and SCADA, disconnected probes (<= 15%) hold their last valid VWC and single-probe air-pocket/saturation "
+                "outliers (> 22% delta from peer pair) are excluded before computing son_ortlama_{Z}."
             ),
         },
         {
             "rule_id": "RULE_3_HYSTERESIS_VALVE_CONTROL",
-            "title_en": "Automatic Hysteresis Solenoid Relay Control (Start <= 50.0% -> SET dc, Stop >= 70.0% -> RST dc)",
-            "title_tr": "Otomatik Histerezisli Solenoid Röle Kontrolü (Başlat <= %50.0 -> SET dc, Durdur >= %70.0 -> RST dc)",
-            "formula": "--| vana{Z} |-- [ son_ortlama <= 50 ] --> --(S)-- dc{Z}   |   --| vana{Z} |-- [ son_ortlama >= 70 ] --> --(R)-- dc{Z}   |   --|/| vana{Z} |-- --> --(R)-- dc{Z}",
+            "title_en": "Automatic Hysteresis Solenoid Relay Control (Start <= 40.0% -> Valve ON, Stop >= 75.0% -> Valve OFF)",
+            "title_tr": "Otomatik Histerezisli Solenoid Röle Kontrolü (Başlat <= %40.0 -> Vana AÇ, Durdur >= %75.0 -> Vana KAPAT)",
+            "formula": "--| vana{Z} |-- [ son_ortlama <= 40 ] --> --(S)-- QP{Z}   |   --| vana{Z} |-- [ son_ortlama >= 75 ] --> --(R)-- QP{Z}",
             "details_en": (
-                "Decoded directly from PLC(196R).gpf AnaProgram (Y=5596.0..9855.0): Each zone uses vana1..vana8 (0X Coils 1..8) as an enable contact (--| vana{Z} |--). "
-                "When vana{Z}=1 and average moisture son_ortlama < 45.0% (Tag 610 = 45), the PLC executes --(S)-- dc{Z} (energizing physical relay QP0..QP5 or Exp01_QP6..QP7). "
-                "When vana{Z}=1 and son_ortlama >= 80.0% (Tag 614 = 80), the PLC executes --(R)-- dc{Z} (turning OFF the physical relay), "
-                "CRITICAL NOTE: The ladder resets dc{Z} (--(R)-- dc{Z}) at >= 80%, but NEVER resets vana{Z} (--(R)-- vana{Z}), and dc2..dc14 have no Modbus addresses! "
-                "Because the HMI screen (HMI0.hmi) and Modbus coil 0X:1..8 read vana{Z} instead of dc{Z}, the HMI button/valve icon stays stuck on ON/Run even when R2, R10, R18 = 100%!"
+                "Active in PLC firmware v2.23 (ladder_patched.bin), Edge Agent, and Cloud SCADA: When Auto Mode is enabled (vana{Z}=1) "
+                "and calibrated zone moisture son_ortlama <= 40.0%, the PLC energizes the physical solenoid relay (QP0..QP5, Exp01_QP6..QP7) "
+                "to start drip irrigation. When son_ortlama >= 75.0%, the PLC immediately resets QP{Z} OFF."
+            ),
+        },
+        {
+            "rule_id": "RULE_4_VWC_CALIBRATION_ENVELOPE",
+            "title_en": "VWC Saturation Compression (R10, R21) & 36%–78% Active Calibration Envelope",
+            "title_tr": "Hacimsel Nem (VWC) Doygunluk Sıkıştırması (R10, R21) ve %36–%78 Aktif Kalibrasyon Bandı",
+            "formula": "R10/R21 > 54% -> 54 + 0.54*(raw - 54)  |  active calibrated window: 36.0% .. 78.0%",
+            "details_en": (
+                "Compresses chronically over-reading saturated probes (R10, R21 clipping at 100%) smoothly onto 75–78% while allowing "
+                "natural root-zone drying down to 36.0% so both <= 40.0% Valve ON and >= 75.0% Valve OFF setpoints trigger reliably."
+            ),
+        },
+        {
+            "rule_id": "RULE_5_PH_GALVANIC_CALIBRATION",
+            "title_en": "Galvanic Soil pH Air-Gap Rail Filter (R1_salt..R24_salt = Reg 40004 pH x 10 -> 5.80–6.32)",
+            "title_tr": "Galvanik Toprak pH Hava Boşluğu Filtresi (R1_salt..R24_salt -> pH 5.80–6.32)",
+            "formula": "5.1 <= raw_ph <= 6.8 -> 0.55*raw_ph + 0.45*buffer_ph  |  else (<5.1 or >6.8 rail) -> VWC-coupled 5.80..6.32",
+            "details_en": (
+                "Renke RS-ECTHPH metal-electrode pH registers rail to 3.0–4.5 or >7.8 when perlite air pockets break galvanic contact. "
+                "Both on-PLC (R*_salt = 58..63 for HMI display) and SCADA repair rail spikes into calibrated 5.80–6.32 root-zone pH."
+            ),
+        },
+        {
+            "rule_id": "RULE_6_TEMP_SPECTRUM_OFFSET",
+            "title_en": "Root-Zone Temperature Calibration (+3.85 °C Spectrum #2958 Offset & 0 °C Dropout Hold)",
+            "title_tr": "Kök Bölgesi Sıcaklık Kalibrasyonu (+3.85 °C Ofset ve 0 °C Kopma Koruması)",
+            "formula": "2.0 < T_raw < 20.4 °C -> T_cal = clamp(T_raw + 3.85, 17.4, 25.0)",
+            "details_en": (
+                "Corrects systematic -3.85 °C thermistor cold bias verified against Spectrum WatchDog #2958 reference probe and holds "
+                "last valid temperature across transient 0.0 °C RS485 frame dropouts."
+            ),
+        },
+        {
+            "rule_id": "RULE_7_EC_DROPOUT_AND_HILHORST",
+            "title_en": "Soil EC Zero-Dropout Hold & Hilhorst Pore-Water EC Cross-Calibration",
+            "title_tr": "Toprak EC Sıfır-Kopma Koruması ve Hilhorst Gözenek Suyu EC Kalibrasyonu",
+            "formula": "raw_ec == 0 -> hold last_valid_ec  |  EC_p = (eps_w * EC_b_25) / (eps_b - 2.5)",
+            "details_en": (
+                "Holds last valid non-zero bulk EC in PLC SRAM across COM2 timeouts and cross-calibrates dielectric bulk EC to "
+                "Hilhorst pore-water EC (2.3 dS/m Control Zones 1–4; 7.5–8.35 dS/m 80 mM NaCl Saline Zones 5–8)."
+            ),
+        },
+        {
+            "rule_id": "RULE_8_LEAF_WETNESS_FILTER",
+            "title_en": "Foliar Leaf Wetness Droplet-Bridge Cap (<= 30.0%) & Inactive Leaf Temp Mask",
+            "title_tr": "Yaprak Islaklığı Damla Köprüsü Sınırı (<= %30.0) ve Pasif Yaprak Sıcaklığı Maskesi",
+            "formula": "L_hum < 0.4% -> 0.0%  |  L_hum > 30% -> asymptotic cap <= 30.0%  |  L_temp == 0.0 -> NULL",
+            "details_en": (
+                "Preserves natural 0–18% foliar condensation ripples while capping >30% localized water-droplet bridge spikes on "
+                "CWT-LEAF-H-S grids and masking unpolled 0.0 °C leaf temperature registers."
+            ),
+        },
+        {
+            "rule_id": "RULE_9_DRY_TANK_VALVE_GUARD",
+            "title_en": "25-Minute Max Continuous Valve ON Cutoff & 45-Minute Soak Cooldown (Dry-Tank Protection)",
+            "title_tr": "25 Dakika Maksimum Kesintisiz Vana AÇIK Sınırı ve 45 Dakika Emilim Beklemesi (Boş Tank Koruması)",
+            "formula": "zone_on_sec >= 1500s (25m) -> QP=0 & zone_soak_sec = 2700s (45m)  |  max flow credit = 5.0 L/cycle",
+            "details_en": (
+                "Prevents empty nutrient tanks or clogged emitters from holding 230V AC solenoid coils open for 100+ hours and "
+                "caps single-cycle water accounting at 25 min * 0.200 L/min = 5.0 L across PLC hardware and Cloud SCADA."
             ),
         },
     ],

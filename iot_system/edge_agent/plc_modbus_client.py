@@ -724,18 +724,29 @@ class GLC196RModbusDriver:
                 return None
             return round(sum(valid) / len(valid), ndigits)
 
+        def _avg_vwc_outlier_safe(items: List[Any]) -> Optional[float]:
+            valid = sorted([float(x) for x in items if x is not None and float(x) > 15.0])
+            if not valid:
+                return _avg_non_null(items, 2)
+            if len(valid) == 3:
+                if (valid[1] - valid[0]) > 22.0:
+                    valid = [valid[1], valid[2]]
+                elif (valid[2] - valid[1]) > 22.0:
+                    valid = [valid[0], valid[1]]
+            return round(sum(valid) / len(valid), 2)
+
         zones_list: List[Dict[str, Any]] = []
         for zid, zdef in ZONES.items():
             z_sensors = [s for s in sensors_list if s["zone_id"] == zid]
             cfg = (zone_configs or {}).get(zid, {})
-            avg_moist = _avg_non_null([s.get("soil_moisture") for s in z_sensors], 2)
+            avg_moist = _avg_vwc_outlier_safe([s.get("soil_moisture") for s in z_sensors])
             min_m = float(cfg.get("min_moisture", zdef["default_min_moisture"]))
             max_m = float(cfg.get("max_moisture", zdef["default_max_moisture"]))
 
-            # Exact PLC Hardware Logic from ladder.c:
+            # Exact PLC Hardware Logic from ladder_patched.c (v2.23):
             # 1) `vana1..vana8` (`vana_auto_bits`) is the PLC Auto Mode Enable switch:
-            #    - vanaX == 1: PLC Auto Mode is enabled (`son_ortlama <= 45` -> QP=1; `son_ortlama >= 80` -> QP=0)
-            #    - vanaX == 0: PLC Auto Mode is OFF (`!vanaX` -> QP=0)
+            #    - vanaX == 1: PLC Auto Mode is enabled (`son_ortlama <= 40` -> QP=1; `son_ortlama >= 75` -> QP=0; 25m max ON guard)
+            #    - vanaX == 0: PLC Auto Mode is OFF (`!vanaX` -> QP=0 unless manual override)
             # 2) `QP[0..5, 22, 23]` (`qp_relay_states`) is the actual physical Solenoid Valve Relay state (`dc1..dc6, dc13, dc14`).
             vana_bit = bool(vana_auto_bits.get(zid, False)) if vana_auto_bits is not None else bool(valves_map.get(zdef["valve_tag"], False))
             qp_open = bool(qp_relay_states.get(zid, False)) if qp_relay_states is not None else bool(valves_map.get(zdef["valve_tag"], False))

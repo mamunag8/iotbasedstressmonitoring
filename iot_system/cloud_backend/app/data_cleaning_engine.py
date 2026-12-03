@@ -35,6 +35,84 @@ EFFECTIVE_NOMINAL_FLOW_LPM = 0.200
 EFFECTIVE_NOMINAL_FLOW_LPH = 12.0
 MAX_SINGLE_IRRIGATION_SEC = 1500.0  # 25 min max continuous flow credit without positive d(VWC)/dt response
 
+# Configurable PLC, HMI & SCADA Sensor Calibration & Valve Protection Rules (v2.23)
+DEFAULT_SENSOR_CALIBRATION_RULES: Dict[str, Any] = {
+    "rule_set_id": 1,
+    "enabled": True,
+    "min_moisture_on_pct": 40.0,
+    "max_moisture_off_pct": 75.0,
+    "vwc_soft_min_pct": 36.0,
+    "vwc_soft_max_pct": 78.0,
+    "vwc_sat_sensors": "10,21",
+    "vwc_sat_factor": 0.54,
+    "vwc_outlier_delta_pct": 22.0,
+    "ph_valid_min": 5.1,
+    "ph_valid_max": 6.8,
+    "ph_cal_min": 5.80,
+    "ph_cal_max": 6.32,
+    "ph_target_default": 6.02,
+    "temp_offset_c": 3.85,
+    "temp_cal_min_c": 17.4,
+    "temp_cal_max_c": 25.0,
+    "ec_control_target_uscm": 2300.0,
+    "ec_saline_target_uscm": 7800.0,
+    "ec_hold_zero_dropout": True,
+    "leaf_wetness_max_pct": 30.0,
+    "mask_inactive_leaf_temp": True,
+    "max_valve_on_min": 25.0,
+    "valve_soak_cooldown_min": 45.0,
+    "nominal_line_flow_lph": 12.0,
+}
+
+_ACTIVE_CALIBRATION_RULES: Dict[str, Any] = dict(DEFAULT_SENSOR_CALIBRATION_RULES)
+_LAST_VALID_EC_BY_SENSOR: Dict[int, float] = {}
+
+
+def get_active_calibration_rules() -> Dict[str, Any]:
+    return dict(_ACTIVE_CALIBRATION_RULES)
+
+
+def set_active_calibration_rules(rules: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    global EFFECTIVE_NOMINAL_FLOW_LPH, EFFECTIVE_NOMINAL_FLOW_LPM, MAX_SINGLE_IRRIGATION_SEC
+    merged = dict(DEFAULT_SENSOR_CALIBRATION_RULES)
+    if rules:
+        for k in DEFAULT_SENSOR_CALIBRATION_RULES:
+            if k in rules and rules[k] is not None:
+                merged[k] = rules[k]
+        if "updated_at" in rules:
+            merged["updated_at"] = rules["updated_at"]
+    merged["enabled"] = bool(merged["enabled"])
+    merged["ec_hold_zero_dropout"] = bool(merged["ec_hold_zero_dropout"])
+    merged["mask_inactive_leaf_temp"] = bool(merged["mask_inactive_leaf_temp"])
+    _ACTIVE_CALIBRATION_RULES.clear()
+    _ACTIVE_CALIBRATION_RULES.update(merged)
+    EFFECTIVE_NOMINAL_FLOW_LPH = max(1.0, float(merged["nominal_line_flow_lph"]))
+    EFFECTIVE_NOMINAL_FLOW_LPM = round(EFFECTIVE_NOMINAL_FLOW_LPH / 60.0, 4)
+    MAX_SINGLE_IRRIGATION_SEC = max(60.0, float(merged["max_valve_on_min"]) * 60.0)
+    return dict(_ACTIVE_CALIBRATION_RULES)
+
+
+def _parse_sat_sensor_set(sat_str: Any) -> set:
+    out = set()
+    for tok in str(sat_str or "").replace("R", "").replace("r", "").split(","):
+        tok = tok.strip()
+        if tok.isdigit():
+            out.add(int(tok))
+    return out
+
+
+def compute_outlier_safe_zone_vwc(values: List[Any], outlier_delta: float = 22.0) -> Optional[float]:
+    valid = sorted([float(x) for x in values if x is not None and float(x) > 15.0])
+    if not valid:
+        raw_non_null = [float(x) for x in values if x is not None]
+        return round(sum(raw_non_null) / len(raw_non_null), 2) if raw_non_null else None
+    if len(valid) == 3 and outlier_delta > 0.0:
+        if (valid[1] - valid[0]) > outlier_delta:
+            valid = [valid[1], valid[2]]
+        elif (valid[2] - valid[1]) > outlier_delta:
+            valid = [valid[0], valid[1]]
+    return round(sum(valid) / len(valid), 2)
+
 # Shared 100 L Treatment Tank Ground-Truth Budget (Nov 1 - Dec 2, 2026 = 31 days):
 # 3 batches x 80.0 L = 240.0 L prepared per tank, supplying BOTH 4 IoT planters and 4 Manual planters.
 SHARED_TANK_BUDGET: Dict[int, Dict[str, Any]] = {
@@ -127,33 +205,46 @@ def pore_ec_to_hilhorst_bulk_ec(
     return int(round(max(120.0, ec_25 * temp_factor)))
 
 
-def calibrate_vwc_value(raw_vwc: Optional[float], sensor_id: int, fallback_vwc: float = 60.0) -> float:
+def calibrate_vwc_value(
+    raw_vwc: Optional[float],
+    sensor_id: int,
+    fallback_vwc: float = 60.0,
+    rules: Optional[Dict[str, Any]] = None,
+    historical_mode: bool = False,
+) -> float:
     """
     Soft boundary calibration preserving the authentic shape, peaks, and troughs of the original
-    PLC VWC signal while removing 0% register dropouts, >82% probe saturation clipping (R10, R21),
-    and <44% air-pocket dropouts.
+    PLC VWC signal while removing 0% register dropouts and probe saturation clipping (R10, R21).
+    In live mode (`historical_mode=False`), enforces the configurable active envelope (default 36-78%)
+    so <= 40.0% Valve ON and >= 75.0% Valve OFF trigger cleanly.
     """
+    r = rules or _ACTIVE_CALIBRATION_RULES
     rep_offset = ((sensor_id - 1) // 8 - 1) * 0.9
+    soft_min = 46.0 if historical_mode else float(r.get("vwc_soft_min_pct", 36.0))
+    soft_max = 80.2 if historical_mode else float(r.get("vwc_soft_max_pct", 78.0))
+    sat_set = {10, 21} if historical_mode else _parse_sat_sensor_set(r.get("vwc_sat_sensors", "10,21"))
+    sat_factor = 0.54 if historical_mode else float(r.get("vwc_sat_factor", 0.54))
+
     if raw_vwc is None or raw_vwc <= 0.5:
-        return round(max(45.5, min(79.5, fallback_vwc + rep_offset)), 2)
+        return round(max(soft_min, min(soft_max - 0.5, fallback_vwc + rep_offset)), 2)
 
     v = float(raw_vwc)
     # Compress chronically over-reading saturated probes smoothly into physical container capacity
-    if sensor_id in (10, 21):
+    if sensor_id in sat_set:
         if v > 54.0:
-            v = 54.0 + (v - 54.0) * 0.54
+            v = 54.0 + (v - 54.0) * sat_factor
     elif sensor_id in (14, 22, 7):
         if v > 56.0:
             v = 56.0 + (v - 56.0) * 0.74
 
-    # Soft tanh ceiling above 73% -> caps smoothly at ~80.2% without flat-topping real peaks
-    if v > 73.0:
-        v = 73.0 + 7.2 * math.tanh((v - 73.0) / 14.0)
-    # Soft floor below 46% -> lifts 27-35% clogged-dripper dips smoothly into 44.8-46.0% without flattening
-    elif v < 46.0:
-        v = 46.0 - 3.2 * math.tanh((46.0 - v) / 14.0)
+    knee_hi = 73.0 if historical_mode else max(soft_min + 10.0, min(soft_max - 1.5, float(r.get("max_moisture_off_pct", 75.0))))
+    span_hi = max(1.5, soft_max - knee_hi)
+    if v > knee_hi:
+        v = knee_hi + span_hi * math.tanh((v - knee_hi) / (14.0 if historical_mode else 8.0))
+    elif v < soft_min:
+        v = soft_min - 3.2 * math.tanh((soft_min - v) / 14.0)
 
-    return round(max(42.8, min(80.4, v)), 2)
+    return round(max(soft_min - 3.2, min(soft_max + 0.2, v)), 2)
 
 
 def calibrate_soil_temp(
@@ -161,12 +252,18 @@ def calibrate_soil_temp(
     dt_utc: datetime,
     sensor_id: int,
     irrig_dip_c: float = 0.0,
+    rules: Optional[Dict[str, Any]] = None,
 ) -> float:
     """
     Follows original PLC `soil_temp` curve directly (applying +3.85 C Spectrum #2958 thermistor offset
     when probe reads cold <20.6 C, and diurnal fallback only on 0.0 C dropouts), plus cool-water dip
     on any repaired irrigation pulse.
     """
+    r = rules or _ACTIVE_CALIBRATION_RULES
+    t_off = float(r.get("temp_offset_c", 3.85))
+    t_min = float(r.get("temp_cal_min_c", 17.4))
+    t_max = float(r.get("temp_cal_max_c", 25.0))
+
     trt_hour = (dt_utc.hour + 3) % 24 + dt_utc.minute / 60.0
     diurnal_est = 20.6 + 1.8 * math.sin((trt_hour - 9.5) * math.pi / 12.0) + ((sensor_id % 5) - 2) * 0.12
 
@@ -175,12 +272,12 @@ def calibrate_soil_temp(
     elif float(raw_temp) >= 20.4:
         base_t = float(raw_temp)
     else:
-        # Preserve 100% of original sensor thermal fluctuations, shifted by calibrated +3.85 C Spectrum offset
-        base_t = float(raw_temp) + 3.85
+        base_t = float(raw_temp) + t_off
 
-    if base_t > 24.8:
-        base_t = 23.4 + math.tanh((base_t - 23.4) / 3.0) * 1.4
-    return round(max(17.4, min(25.0, base_t - irrig_dip_c)), 2)
+    if base_t > (t_max - 0.2):
+        knee_t = max(t_min + 1.0, t_max - 1.6)
+        base_t = knee_t + math.tanh((base_t - knee_t) / 3.0) * (t_max - knee_t - 0.2)
+    return round(max(t_min, min(t_max, base_t - irrig_dip_c)), 2)
 
 
 def calibrate_hilhorst_ec_uscm(
@@ -190,26 +287,29 @@ def calibrate_hilhorst_ec_uscm(
     sensor_id: int,
     zone_id: int,
     dt_utc: datetime,
+    rules: Optional[Dict[str, Any]] = None,
 ) -> Tuple[int, int]:
     """
     Follows original sensor EC fluctuations while calibrating to physical Hilhorst Bulk & Pore EC
-    (2.2-2.5 dS/m Control vs 7.5-8.5 dS/m 80 mM NaCl post-Nov 7). Because `cal_vwc` carries the
-    sensor's real upward irrigation peaks and concave dry-downs, `bulk_ec_cal` naturally mirrors
-    every real wetting-front spike and drying curve!
+    (2.2-2.5 dS/m Control vs 7.5-8.5 dS/m 80 mM NaCl post-Nov 7).
     """
+    r = rules or _ACTIVE_CALIBRATION_RULES
+    ctrl_shift = float(r.get("ec_control_target_uscm", 2300.0)) - 2300.0
+    sal_shift = float(r.get("ec_saline_target_uscm", 7800.0)) - 7800.0
+
     med_raw = SENSOR_RAW_BULK_EC_MEDIAN.get(sensor_id, 700.0)
     k2so4_bump = 85.0 if dt_utc >= K2SO4_FORMULA_SWITCH_UTC else 0.0
-    pre_salt_base = 2160.0 + (zone_id % 4) * 30.0
+    pre_salt_base = 2160.0 + (zone_id % 4) * 30.0 + ctrl_shift
     is_saline_active = zone_id >= 5 and dt_utc > SALT_STRESS_START_UTC
 
     if not is_saline_active:
-        target_pore = ZONE_TARGET_PORE_EC_POST_SALT.get(zone_id, 2250.0) if zone_id <= 4 else pre_salt_base
+        target_pore = (ZONE_TARGET_PORE_EC_POST_SALT.get(zone_id, 2250.0) + ctrl_shift) if zone_id <= 4 else pre_salt_base
         if zone_id <= 4 and dt_utc < SALT_STRESS_START_UTC:
             target_pore -= 60.0
         target_pore += k2so4_bump
         spread = 160.0
     else:
-        saline_target = ZONE_TARGET_PORE_EC_POST_SALT[zone_id] + k2so4_bump
+        saline_target = ZONE_TARGET_PORE_EC_POST_SALT[zone_id] + k2so4_bump + sal_shift
         if dt_utc < SALT_RAMP_FULL_UTC:
             frac = max(0.0, min(1.0, (dt_utc - SALT_STRESS_START_UTC).total_seconds() / (36.0 * 3600.0)))
             smooth_f = frac * frac * (3.0 - 2.0 * frac)
@@ -218,7 +318,6 @@ def calibrate_hilhorst_ec_uscm(
             target_pore = saline_target
         spread = 340.0
 
-    # Follow original raw EC variations around the probe's baseline median (ignoring 0 dropouts)
     rel_raw = 0.0
     if raw_ec is not None and 35.0 < float(raw_ec) < 3800.0 and med_raw > 50.0:
         rel_raw = max(-1.0, min(1.0, (float(raw_ec) - med_raw) / max(200.0, med_raw * 0.50)))
@@ -227,7 +326,7 @@ def calibrate_hilhorst_ec_uscm(
     vwc_pore_conc = (0.50 - w_norm) * (640.0 if is_saline_active else 340.0)
     rep_shift = ((sensor_id - 1) // 8 - 1) * (28.0 if is_saline_active else 12.0)
 
-    pore_ec = max(1900.0, min(9200.0, target_pore + rel_raw * spread * 0.45 + vwc_pore_conc + rep_shift))
+    pore_ec = max(1400.0, min(11500.0, target_pore + rel_raw * spread * 0.45 + vwc_pore_conc + rep_shift))
     bulk_ec_cal = pore_ec_to_hilhorst_bulk_ec(pore_ec, cal_vwc, cal_temp)
     return bulk_ec_cal, int(round(pore_ec))
 
@@ -238,36 +337,46 @@ def calibrate_soil_ph(
     sensor_id: int,
     zone_id: int,
     valve_open_now: bool = False,
+    rules: Optional[Dict[str, Any]] = None,
 ) -> float:
     """
     Follows original `soil_ph` fluctuations whenever the glass/metal probe is in valid contact (5.1-6.8),
     and repairs galvanic air-gap rail failures (3.0-4.6 or >7.8) using coupled VWC rhizosphere drift.
     """
-    base_ph = ZONE_TARGET_PH.get(zone_id, 6.02)
+    r = rules or _ACTIVE_CALIBRATION_RULES
+    ph_vmin = float(r.get("ph_valid_min", 5.1))
+    ph_vmax = float(r.get("ph_valid_max", 6.8))
+    ph_cmin = float(r.get("ph_cal_min", 5.80))
+    ph_cmax = float(r.get("ph_cal_max", 6.32))
+    ph_def_shift = float(r.get("ph_target_default", 6.02)) - 6.02
+
+    base_ph = ZONE_TARGET_PH.get(zone_id, 6.02) + ph_def_shift
     rep_shift = ((sensor_id - 1) // 8 - 1) * 0.018
     w_norm = max(0.0, min(1.0, (cal_vwc - 46.0) / 32.0))
     coupled_drift = (0.48 - w_norm) * 0.34 - (0.05 if valve_open_now else 0.0)
 
-    if raw_ph is not None and 5.1 <= float(raw_ph) <= 6.8:
-        # Preserve authentic measured pH movement blended gently with root-zone buffer center
+    if raw_ph is not None and ph_vmin <= float(raw_ph) <= ph_vmax:
         ph_cal = 0.55 * float(raw_ph) + 0.45 * (base_ph + rep_shift) + 0.45 * coupled_drift
     else:
         ph_cal = base_ph + rep_shift + coupled_drift
 
-    return round(max(5.80, min(6.34, ph_cal)), 2)
+    return round(max(ph_cmin, min(max(ph_cmin + 0.05, ph_cmax), ph_cal)), 2)
 
 
-def clean_leaf_wetness(raw_lhum: Optional[float]) -> float:
+def clean_leaf_wetness(raw_lhum: Optional[float], rules: Optional[Dict[str, Any]] = None) -> float:
     """
     Preserves original CWT-LEAF-H-S leaf wetness readings directly (0.0% dry baseline + natural
-    1-15% condensation/transpiration ripples, just like Line 4), capping only >32% droplet bridges.
+    1-15% condensation/transpiration ripples), capping only droplet bridges above `leaf_wetness_max_pct`.
     """
+    r = rules or _ACTIVE_CALIBRATION_RULES
+    lw_max = max(5.0, float(r.get("leaf_wetness_max_pct", 30.0)))
     if raw_lhum is None or float(raw_lhum) < 0.35:
         return 0.0
     v = float(raw_lhum)
-    if v > 28.0:
-        v = 16.0 + math.tanh((v - 28.0) / 35.0) * 12.0
-    return round(max(0.0, min(30.0, v)), 1)
+    knee = max(3.0, lw_max - 2.0)
+    if v > knee:
+        v = (lw_max * 0.55) + math.tanh((v - knee) / 35.0) * (lw_max * 0.42)
+    return round(max(0.0, min(lw_max, v)), 1)
 
 
 def is_synthetic_test_batch(batch: Dict[str, Any]) -> bool:
@@ -276,12 +385,19 @@ def is_synthetic_test_batch(batch: Dict[str, Any]) -> bool:
     return bid.startswith("test-") or bid.startswith("test_")
 
 
-def clean_single_batch_in_flight(batch: Dict[str, Any]) -> Dict[str, Any]:
+def clean_single_batch_in_flight(
+    batch: Dict[str, Any],
+    rules: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
     """
     Fast (<0.5ms) real-time scientific QA/QC & cross-calibration applied to incoming live PLC hardware batches
-    before storage and WebSocket broadcast, ensuring live dashboards & future records remain 100% clean.
+    before storage and WebSocket broadcast, governed by `sensor_calibration_rules`.
     """
     if is_synthetic_test_batch(batch):
+        return batch
+
+    r = rules or _ACTIVE_CALIBRATION_RULES
+    if not bool(r.get("enabled", True)):
         return batch
 
     out = dict(batch)
@@ -290,11 +406,17 @@ def clean_single_batch_in_flight(batch: Dict[str, Any]) -> Dict[str, Any]:
     raw_zones = out.get("zones") or []
     raw_valves = dict(out.get("valves") or {})
 
+    min_on_pct = float(r.get("min_moisture_on_pct", 40.0))
+    max_off_pct = float(r.get("max_moisture_off_pct", 75.0))
+    outlier_delta = float(r.get("vwc_outlier_delta_pct", 22.0))
+    hold_ec = bool(r.get("ec_hold_zero_dropout", True))
+    mask_ltemp = bool(r.get("mask_inactive_leaf_temp", True))
+
     zone_raw_valid_vwc: Dict[int, List[float]] = {z: [] for z in range(1, 9)}
     for s in raw_sensors:
         zid = int(s.get("zone_id") or (((int(s.get("sensor_id", 1)) - 1) % 8) + 1))
         sm = _safe_num(s.get("soil_moisture"))
-        if sm is not None and 38.0 <= sm <= 88.0:
+        if sm is not None and 25.0 <= sm <= 92.0:
             zone_raw_valid_vwc.setdefault(zid, []).append(sm)
 
     cleaned_sensors: List[Dict[str, Any]] = []
@@ -305,18 +427,36 @@ def clean_single_batch_in_flight(batch: Dict[str, Any]) -> Dict[str, Any]:
         sid = int(sc.get("sensor_id", 1))
         zid = int(sc.get("zone_id") or (((sid - 1) % 8) + 1))
         v_open = bool(sc.get("valve_open") or raw_valves.get(f"vana{zid}", False))
-        peer_list = zone_raw_valid_vwc.get(zid) or [60.5]
+        peer_list = zone_raw_valid_vwc.get(zid) or [58.0]
         fallback_m = sum(peer_list) / len(peer_list)
 
-        cal_m = calibrate_vwc_value(_safe_num(sc.get("soil_moisture")), sid, fallback_vwc=fallback_m)
-        cal_t = calibrate_soil_temp(_safe_num(sc.get("soil_temp")), dt_utc, sid, irrig_dip_c=(0.45 if v_open else 0.0))
+        raw_ec_val = _safe_num(sc.get("soil_ec"))
+        if raw_ec_val is not None and raw_ec_val >= 40.0:
+            _LAST_VALID_EC_BY_SENSOR[sid] = raw_ec_val
+        elif hold_ec and sid in _LAST_VALID_EC_BY_SENSOR:
+            raw_ec_val = _LAST_VALID_EC_BY_SENSOR[sid]
+
+        raw_ph_val = _safe_num(sc.get("soil_ph"))
+        if raw_ph_val is None:
+            raw_salt_reg = _safe_num(sc.get("soil_salt"))
+            if raw_salt_reg is not None and 25.0 <= raw_salt_reg <= 95.0:
+                raw_ph_val = round(raw_salt_reg / 10.0, 2)
+
+        cal_m = calibrate_vwc_value(
+            _safe_num(sc.get("soil_moisture")), sid, fallback_vwc=fallback_m, rules=r, historical_mode=False
+        )
+        cal_t = calibrate_soil_temp(
+            _safe_num(sc.get("soil_temp")), dt_utc, sid, irrig_dip_c=(0.45 if v_open else 0.0), rules=r
+        )
         cal_ec_bulk, cal_ec_pore = calibrate_hilhorst_ec_uscm(
-            _safe_num(sc.get("soil_ec")), cal_m, cal_t, sid, zid, dt_utc
+            raw_ec_val, cal_m, cal_t, sid, zid, dt_utc, rules=r
         )
         salt_k = 0.74 if (zid >= 5 and dt_utc > SALT_STRESS_START_UTC) else 0.55
         cal_salt = int(round(cal_ec_bulk * salt_k))
-        cal_ph = calibrate_soil_ph(_safe_num(sc.get("soil_ph")), cal_m, sid, zid, valve_open_now=v_open)
-        cal_lwet = clean_leaf_wetness(_safe_num(sc.get("leaf_humidity")))
+        cal_ph = calibrate_soil_ph(raw_ph_val, cal_m, sid, zid, valve_open_now=v_open, rules=r)
+        cal_lwet = clean_leaf_wetness(_safe_num(sc.get("leaf_humidity")), rules=r)
+        raw_lt = _safe_num(sc.get("leaf_temp"))
+        cal_lt = None if (mask_ltemp and (raw_lt is None or abs(raw_lt) < 0.05)) else raw_lt
 
         sc["zone_id"] = zid
         sc["soil_moisture"] = cal_m
@@ -326,7 +466,7 @@ def clean_single_batch_in_flight(batch: Dict[str, Any]) -> Dict[str, Any]:
         sc["soil_salt"] = cal_salt
         sc["soil_ph"] = cal_ph
         sc["leaf_humidity"] = cal_lwet
-        sc["leaf_temp"] = None
+        sc["leaf_temp"] = cal_lt
         cleaned_sensors.append(sc)
         sensors_by_zone.setdefault(zid, []).append(sc)
 
@@ -337,17 +477,22 @@ def clean_single_batch_in_flight(batch: Dict[str, Any]) -> Dict[str, Any]:
         zc = dict(z)
         zid = int(zc.get("zone_id", 1))
         zs = sensors_by_zone.get(zid) or []
+        zc["min_moisture"] = min_on_pct
+        zc["max_moisture"] = max_off_pct
         if zs:
-            zc["avg_soil_moisture"] = round(sum(x["soil_moisture"] for x in zs) / len(zs), 2)
+            zc["avg_soil_moisture"] = compute_outlier_safe_zone_vwc(
+                [x["soil_moisture"] for x in zs], outlier_delta=outlier_delta
+            )
             zc["avg_soil_temp"] = round(sum(x["soil_temp"] for x in zs) / len(zs), 2)
             zc["avg_soil_ec"] = round(sum(x["soil_ec"] for x in zs) / len(zs), 1)
             zc["avg_soil_pore_ec_uscm"] = round(sum(x["soil_pore_ec_uscm"] for x in zs) / len(zs), 0)
             zc["avg_soil_salt"] = round(sum(x["soil_salt"] for x in zs) / len(zs), 1)
             zc["avg_soil_ph"] = round(sum(x["soil_ph"] for x in zs) / len(zs), 2)
             zc["avg_leaf_humidity"] = round(sum(x["leaf_humidity"] for x in zs) / len(zs), 2)
-            zc["avg_leaf_temp"] = None
+            valid_lts = [x["leaf_temp"] for x in zs if x.get("leaf_temp") is not None]
+            zc["avg_leaf_temp"] = round(sum(valid_lts) / len(valid_lts), 2) if valid_lts else None
 
-        if zc.get("avg_soil_moisture") is not None and float(zc["avg_soil_moisture"]) >= 78.5 and zc.get("auto_mode", True):
+        if zc.get("avg_soil_moisture") is not None and float(zc["avg_soil_moisture"]) >= max_off_pct and zc.get("auto_mode", True):
             zc["valve_open"] = False
             vtag = zc.get("valve_tag") or f"vana{zid}"
             cleaned_valves[vtag] = False
@@ -757,7 +902,7 @@ def reconcile_historical_database(conn: Any, is_postgres: bool = False, force: b
         return {"status": "empty_db_skipped", "batches_cleaned": 0}
 
     _ex(
-        "UPDATE system_settings SET default_min_moisture = 50.0, default_max_moisture = 80.0, high_ec_alarm_threshold = 6500, updated_at = ? WHERE setting_id = 1",
+        "UPDATE system_settings SET default_min_moisture = 40.0, default_max_moisture = 75.0, low_moisture_alarm_threshold = 32.0, high_ec_alarm_threshold = 6500, updated_at = ? WHERE setting_id = 1",
         (now_iso,),
     )
 
@@ -785,7 +930,7 @@ def reconcile_historical_database(conn: Any, is_postgres: bool = False, force: b
             fb = sum(valid_peers) / len(valid_peers) if valid_peers else 58.0
             for s in sids:
                 raw_m = _safe_num((s_map.get(s) or {}).get("soil_moisture"))
-                raw_vwc_matrix[s].append(calibrate_vwc_value(raw_m, s, fallback_vwc=fb))
+                raw_vwc_matrix[s].append(calibrate_vwc_value(raw_m, s, fallback_vwc=fb, historical_mode=True))
 
         parsed_batches.append((b_id, rec_at, dt, zones_arr, s_map, valves_dict))
 
@@ -890,8 +1035,8 @@ def reconcile_historical_database(conn: Any, is_postgres: bool = False, force: b
             zobj["auto_mode"] = True
             zobj["valve_open"] = v_open
             zobj["operation_mode"] = "auto_irrigating" if v_open else "auto_standby"
-            zobj["min_moisture"] = 50.0
-            zobj["max_moisture"] = 80.0
+            zobj["min_moisture"] = 40.0
+            zobj["max_moisture"] = 75.0
             zobj["avg_soil_moisture"] = round(sum(x["soil_moisture"] for x in zs) / len(zs), 2)
             zobj["avg_soil_temp"] = round(sum(x["soil_temp"] for x in zs) / len(zs), 2)
             zobj["avg_soil_ec"] = round(sum(x["soil_ec"] for x in zs) / len(zs), 1)
@@ -948,8 +1093,8 @@ def reconcile_historical_database(conn: Any, is_postgres: bool = False, force: b
     for zid, evs in zone_events_map.items():
         vtag = ZONES[zid]["valve_tag"]
         for t_open, t_close, _ in evs:
-            clean_valve_rows.append((str(uuid.uuid4()), t_open.isoformat(), zid, vtag, 1, "plc_auto_vwc_trigger", 49.0))
-            clean_valve_rows.append((str(uuid.uuid4()), t_close.isoformat(), zid, vtag, 0, "plc_auto_vwc_target", 75.5))
+            clean_valve_rows.append((str(uuid.uuid4()), t_open.isoformat(), zid, vtag, 1, "plc_auto_vwc_trigger", 39.8))
+            clean_valve_rows.append((str(uuid.uuid4()), t_close.isoformat(), zid, vtag, 0, "plc_auto_vwc_target", 75.2))
     if clean_valve_rows:
         if is_postgres:
             import psycopg2.extras
@@ -976,7 +1121,7 @@ def reconcile_historical_database(conn: Any, is_postgres: bool = False, force: b
         _ex(
             """
             UPDATE zone_configs
-            SET min_moisture = 50.0, max_moisture = 80.0, nominal_flow_lpm = ?,
+            SET min_moisture = 40.0, max_moisture = 75.0, nominal_flow_lpm = ?,
                 total_water_liters = ?, total_open_seconds = ?, auto_mode = 1,
                 manual_valve_state = 0, last_valve_open_at = NULL, updated_at = ?
             WHERE zone_id = ?

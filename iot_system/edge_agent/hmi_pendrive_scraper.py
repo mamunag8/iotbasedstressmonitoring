@@ -276,6 +276,9 @@ class HMIPendriveScraper:
                 sec = self._extract_int(row, [f"S{sid}_soil_ec", f"R{sid}_Soil_EC", f"CH{ec_addr-3}", f"Channel_{ec_addr-3}"])
                 ssalt = self._extract_int(row, [f"S{sid}_soil_salt", f"R{sid}_Soil_Salt", f"CH{salt_addr-3}", f"Channel_{salt_addr-3}"])
                 sph = self._extract_float(row, [f"S{sid}_soil_ph", f"R{sid}_Soil_pH"])
+                if sph is None and ssalt is not None and 25 <= ssalt <= 95:
+                    # In PLC(196R).gpf, R1_salt..R24_salt poll Modbus 40004 (Soil pH x 10)
+                    sph = round(ssalt / 10.0, 2)
 
                 sensors_data.append({
                     "sensor_id": sid,
@@ -297,10 +300,15 @@ class HMIPendriveScraper:
                 plots = ZONE_PLOTS[zid]
                 z_sensors = [s for s in sensors_data if s["sensor_id"] in plots]
 
-                # Explicit zone average if in row
+                # Explicit zone average if in row (outlier-safe fallback across the 3 plots)
                 avg_sm = self._extract_float(row, [f"Z{zid}_avg_moist", f"Zone{zid}_Avg_Moist", f"CH{100+zid-3}"])
                 if avg_sm is None:
-                    valid_sm = [s["soil_moisture"] for s in z_sensors if s["soil_moisture"] is not None]
+                    valid_sm = sorted([float(s["soil_moisture"]) for s in z_sensors if s["soil_moisture"] is not None and float(s["soil_moisture"]) > 15.0])
+                    if len(valid_sm) == 3:
+                        if (valid_sm[1] - valid_sm[0]) > 22.0:
+                            valid_sm = [valid_sm[1], valid_sm[2]]
+                        elif (valid_sm[2] - valid_sm[1]) > 22.0:
+                            valid_sm = [valid_sm[0], valid_sm[1]]
                     avg_sm = round(sum(valid_sm) / len(valid_sm), 2) if valid_sm else None
 
                 valid_st = [s["soil_temp"] for s in z_sensors if s["soil_temp"] is not None]
@@ -312,33 +320,36 @@ class HMIPendriveScraper:
                 valid_salt = [s["soil_salt"] for s in z_sensors if s["soil_salt"] is not None]
                 avg_ssalt = round(sum(valid_salt) / len(valid_salt)) if valid_salt else None
 
+                valid_ph = [s["soil_ph"] for s in z_sensors if s["soil_ph"] is not None]
+                avg_sph = round(sum(valid_ph) / len(valid_ph), 2) if valid_ph else 6.02
+
                 valid_lh = [s["leaf_humidity"] for s in z_sensors if s["leaf_humidity"] is not None]
                 avg_lh = round(sum(valid_lh) / len(valid_lh), 2) if valid_lh else None
 
                 valid_lt = [s["leaf_temp"] for s in z_sensors if s["leaf_temp"] is not None]
                 avg_lt = round(sum(valid_lt) / len(valid_lt), 2) if valid_lt else None
 
-                v_open = self._extract_bool(row, [f"Z{zid}_valve_open", f"Zone{zid}_valve_open", f"Vana_{zid}"])
+                v_open = self._extract_bool(row, [f"Z{zid}_valve_open", f"Zone{zid}_valve_open", f"Vana_{zid}", f"vana{zid}"])
                 a_mode = self._extract_bool(row, [f"Z{zid}_auto_mode", f"Zone{zid}_auto_mode"], default=True)
 
-                valves_dict[f"Vana_{zid}"] = v_open
+                valves_dict[f"vana{zid}"] = v_open
 
                 zones_data.append({
                     "zone_id": zid,
                     "name_tr": f"Bölge {zid}",
                     "name_en": f"Zone {zid}",
-                    "valve_tag": f"Vana_{zid}",
-                    "valve_coil": zid - 1,
+                    "valve_tag": f"vana{zid}",
+                    "valve_coil": zid,
                     "relay_tag": f"QP0{zid-1}",
                     "valve_open": v_open,
                     "auto_mode": a_mode,
-                    "min_moisture": 45.0,
-                    "max_moisture": 80.0,
+                    "min_moisture": 40.0,
+                    "max_moisture": 75.0,
                     "avg_soil_moisture": avg_sm,
                     "avg_soil_temp": avg_st,
                     "avg_soil_ec": avg_sec,
                     "avg_soil_salt": avg_ssalt,
-                    "avg_soil_ph": 7.0,
+                    "avg_soil_ph": avg_sph,
                     "avg_leaf_humidity": avg_lh,
                     "avg_leaf_temp": avg_lt,
                     "sensor_ids": plots,

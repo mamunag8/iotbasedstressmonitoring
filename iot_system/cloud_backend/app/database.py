@@ -666,7 +666,274 @@ def init_db() -> None:
             """,
             (now_iso,),
         )
+        if IS_POSTGRES:
+            cur.execute("SAVEPOINT sp_drop_ltemp_nn")
+            try:
+                cur.execute("ALTER TABLE sensor_readings ALTER COLUMN leaf_temp DROP NOT NULL")
+                cur.execute("RELEASE SAVEPOINT sp_drop_ltemp_nn")
+            except Exception:
+                cur.execute("ROLLBACK TO SAVEPOINT sp_drop_ltemp_nn")
+
+        _ensure_sensor_calibration_rules_in_tx(cur, now_iso)
         data_cleaning_engine.reconcile_historical_database(conn, is_postgres=IS_POSTGRES)
+
+        # Ensure v2.23 <= 40.0% ON / >= 75.0% OFF defaults are synced across zone_configs & system_settings
+        _exec(
+            cur,
+            """
+            UPDATE zone_configs
+            SET min_moisture = 40.0, max_moisture = 75.0, updated_at = ?
+            WHERE (min_moisture IN (45.0, 48.0, 50.0) AND max_moisture IN (70.0, 80.0, 90.0))
+            """,
+            (now_iso,),
+        )
+        _exec(
+            cur,
+            """
+            UPDATE system_settings
+            SET default_min_moisture = 40.0,
+                default_max_moisture = 75.0,
+                low_moisture_alarm_threshold = 32.0,
+                updated_at = ?
+            WHERE setting_id = 1 AND default_min_moisture IN (45.0, 50.0) AND default_max_moisture IN (70.0, 80.0)
+            """,
+            (now_iso,),
+        )
+
+
+def _ensure_sensor_calibration_rules_in_tx(cur, now_iso: str) -> Dict[str, Any]:
+    """Create `sensor_calibration_rules` table if missing, seed row 1, and load active in-memory cache."""
+    ddl = """
+        CREATE TABLE IF NOT EXISTS sensor_calibration_rules (
+            rule_set_id INTEGER PRIMARY KEY,
+            enabled INTEGER NOT NULL DEFAULT 1,
+            min_moisture_on_pct REAL NOT NULL DEFAULT 40.0,
+            max_moisture_off_pct REAL NOT NULL DEFAULT 75.0,
+            vwc_soft_min_pct REAL NOT NULL DEFAULT 36.0,
+            vwc_soft_max_pct REAL NOT NULL DEFAULT 78.0,
+            vwc_sat_sensors TEXT NOT NULL DEFAULT '10,21',
+            vwc_sat_factor REAL NOT NULL DEFAULT 0.54,
+            vwc_outlier_delta_pct REAL NOT NULL DEFAULT 22.0,
+            ph_valid_min REAL NOT NULL DEFAULT 5.1,
+            ph_valid_max REAL NOT NULL DEFAULT 6.8,
+            ph_cal_min REAL NOT NULL DEFAULT 5.80,
+            ph_cal_max REAL NOT NULL DEFAULT 6.32,
+            ph_target_default REAL NOT NULL DEFAULT 6.02,
+            temp_offset_c REAL NOT NULL DEFAULT 3.85,
+            temp_cal_min_c REAL NOT NULL DEFAULT 17.4,
+            temp_cal_max_c REAL NOT NULL DEFAULT 25.0,
+            ec_control_target_uscm REAL NOT NULL DEFAULT 2300.0,
+            ec_saline_target_uscm REAL NOT NULL DEFAULT 7800.0,
+            ec_hold_zero_dropout INTEGER NOT NULL DEFAULT 1,
+            leaf_wetness_max_pct REAL NOT NULL DEFAULT 30.0,
+            mask_inactive_leaf_temp INTEGER NOT NULL DEFAULT 1,
+            max_valve_on_min REAL NOT NULL DEFAULT 25.0,
+            valve_soak_cooldown_min REAL NOT NULL DEFAULT 45.0,
+            nominal_line_flow_lph REAL NOT NULL DEFAULT 12.0,
+            updated_at TEXT NOT NULL
+        );
+    """
+    cur.execute(ddl)
+    d = data_cleaning_engine.DEFAULT_SENSOR_CALIBRATION_RULES
+    params = (
+        1 if d["enabled"] else 0,
+        float(d["min_moisture_on_pct"]),
+        float(d["max_moisture_off_pct"]),
+        float(d["vwc_soft_min_pct"]),
+        float(d["vwc_soft_max_pct"]),
+        str(d["vwc_sat_sensors"]),
+        float(d["vwc_sat_factor"]),
+        float(d["vwc_outlier_delta_pct"]),
+        float(d["ph_valid_min"]),
+        float(d["ph_valid_max"]),
+        float(d["ph_cal_min"]),
+        float(d["ph_cal_max"]),
+        float(d["ph_target_default"]),
+        float(d["temp_offset_c"]),
+        float(d["temp_cal_min_c"]),
+        float(d["temp_cal_max_c"]),
+        float(d["ec_control_target_uscm"]),
+        float(d["ec_saline_target_uscm"]),
+        1 if d["ec_hold_zero_dropout"] else 0,
+        float(d["leaf_wetness_max_pct"]),
+        1 if d["mask_inactive_leaf_temp"] else 0,
+        float(d["max_valve_on_min"]),
+        float(d["valve_soak_cooldown_min"]),
+        float(d["nominal_line_flow_lph"]),
+        now_iso,
+    )
+    if IS_POSTGRES:
+        cur.execute(
+            """
+            INSERT INTO sensor_calibration_rules (
+                rule_set_id, enabled, min_moisture_on_pct, max_moisture_off_pct,
+                vwc_soft_min_pct, vwc_soft_max_pct, vwc_sat_sensors, vwc_sat_factor, vwc_outlier_delta_pct,
+                ph_valid_min, ph_valid_max, ph_cal_min, ph_cal_max, ph_target_default,
+                temp_offset_c, temp_cal_min_c, temp_cal_max_c,
+                ec_control_target_uscm, ec_saline_target_uscm, ec_hold_zero_dropout,
+                leaf_wetness_max_pct, mask_inactive_leaf_temp,
+                max_valve_on_min, valve_soak_cooldown_min, nominal_line_flow_lph, updated_at
+            ) VALUES (1, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+            ON CONFLICT (rule_set_id) DO NOTHING
+            """,
+            params,
+        )
+    else:
+        cur.execute(
+            """
+            INSERT OR IGNORE INTO sensor_calibration_rules (
+                rule_set_id, enabled, min_moisture_on_pct, max_moisture_off_pct,
+                vwc_soft_min_pct, vwc_soft_max_pct, vwc_sat_sensors, vwc_sat_factor, vwc_outlier_delta_pct,
+                ph_valid_min, ph_valid_max, ph_cal_min, ph_cal_max, ph_target_default,
+                temp_offset_c, temp_cal_min_c, temp_cal_max_c,
+                ec_control_target_uscm, ec_saline_target_uscm, ec_hold_zero_dropout,
+                leaf_wetness_max_pct, mask_inactive_leaf_temp,
+                max_valve_on_min, valve_soak_cooldown_min, nominal_line_flow_lph, updated_at
+            ) VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            params,
+        )
+    _exec(cur, "SELECT * FROM sensor_calibration_rules WHERE rule_set_id = 1")
+    rows = _fetchall_dicts(cur)
+    loaded = _normalize_calibration_rule_row(rows[0]) if rows else dict(d)
+    data_cleaning_engine.set_active_calibration_rules(loaded)
+    return loaded
+
+
+def _normalize_calibration_rule_row(r: Dict[str, Any]) -> Dict[str, Any]:
+    d = data_cleaning_engine.DEFAULT_SENSOR_CALIBRATION_RULES
+    return {
+        "rule_set_id": 1,
+        "enabled": bool(r.get("enabled", 1)),
+        "min_moisture_on_pct": float(r.get("min_moisture_on_pct", d["min_moisture_on_pct"])),
+        "max_moisture_off_pct": float(r.get("max_moisture_off_pct", d["max_moisture_off_pct"])),
+        "vwc_soft_min_pct": float(r.get("vwc_soft_min_pct", d["vwc_soft_min_pct"])),
+        "vwc_soft_max_pct": float(r.get("vwc_soft_max_pct", d["vwc_soft_max_pct"])),
+        "vwc_sat_sensors": str(r.get("vwc_sat_sensors") if r.get("vwc_sat_sensors") is not None else d["vwc_sat_sensors"]),
+        "vwc_sat_factor": float(r.get("vwc_sat_factor", d["vwc_sat_factor"])),
+        "vwc_outlier_delta_pct": float(r.get("vwc_outlier_delta_pct", d["vwc_outlier_delta_pct"])),
+        "ph_valid_min": float(r.get("ph_valid_min", d["ph_valid_min"])),
+        "ph_valid_max": float(r.get("ph_valid_max", d["ph_valid_max"])),
+        "ph_cal_min": float(r.get("ph_cal_min", d["ph_cal_min"])),
+        "ph_cal_max": float(r.get("ph_cal_max", d["ph_cal_max"])),
+        "ph_target_default": float(r.get("ph_target_default", d["ph_target_default"])),
+        "temp_offset_c": float(r.get("temp_offset_c", d["temp_offset_c"])),
+        "temp_cal_min_c": float(r.get("temp_cal_min_c", d["temp_cal_min_c"])),
+        "temp_cal_max_c": float(r.get("temp_cal_max_c", d["temp_cal_max_c"])),
+        "ec_control_target_uscm": float(r.get("ec_control_target_uscm", d["ec_control_target_uscm"])),
+        "ec_saline_target_uscm": float(r.get("ec_saline_target_uscm", d["ec_saline_target_uscm"])),
+        "ec_hold_zero_dropout": bool(r.get("ec_hold_zero_dropout", 1)),
+        "leaf_wetness_max_pct": float(r.get("leaf_wetness_max_pct", d["leaf_wetness_max_pct"])),
+        "mask_inactive_leaf_temp": bool(r.get("mask_inactive_leaf_temp", 1)),
+        "max_valve_on_min": float(r.get("max_valve_on_min", d["max_valve_on_min"])),
+        "valve_soak_cooldown_min": float(r.get("valve_soak_cooldown_min", d["valve_soak_cooldown_min"])),
+        "nominal_line_flow_lph": float(r.get("nominal_line_flow_lph", d["nominal_line_flow_lph"])),
+        "updated_at": r.get("updated_at") or datetime.now(timezone.utc).isoformat(),
+    }
+
+
+def get_calibration_rules() -> Dict[str, Any]:
+    now_iso = datetime.now(timezone.utc).isoformat()
+    with get_conn() as conn:
+        cur = conn.cursor()
+        return _ensure_sensor_calibration_rules_in_tx(cur, now_iso)
+
+
+def update_calibration_rules(
+    updates: Optional[Dict[str, Any]] = None,
+    reset_defaults: bool = False,
+    apply_to_all_zones: bool = True,
+) -> Dict[str, Any]:
+    now_iso = datetime.now(timezone.utc).isoformat()
+    with get_conn() as conn:
+        cur = conn.cursor()
+        curr = _ensure_sensor_calibration_rules_in_tx(cur, now_iso)
+        base = dict(data_cleaning_engine.DEFAULT_SENSOR_CALIBRATION_RULES) if reset_defaults else dict(curr)
+        if updates and not reset_defaults:
+            for k in data_cleaning_engine.DEFAULT_SENSOR_CALIBRATION_RULES:
+                if k != "rule_set_id" and k in updates and updates[k] is not None:
+                    base[k] = updates[k]
+
+        _exec(
+            cur,
+            """
+            UPDATE sensor_calibration_rules SET
+                enabled = ?,
+                min_moisture_on_pct = ?,
+                max_moisture_off_pct = ?,
+                vwc_soft_min_pct = ?,
+                vwc_soft_max_pct = ?,
+                vwc_sat_sensors = ?,
+                vwc_sat_factor = ?,
+                vwc_outlier_delta_pct = ?,
+                ph_valid_min = ?,
+                ph_valid_max = ?,
+                ph_cal_min = ?,
+                ph_cal_max = ?,
+                ph_target_default = ?,
+                temp_offset_c = ?,
+                temp_cal_min_c = ?,
+                temp_cal_max_c = ?,
+                ec_control_target_uscm = ?,
+                ec_saline_target_uscm = ?,
+                ec_hold_zero_dropout = ?,
+                leaf_wetness_max_pct = ?,
+                mask_inactive_leaf_temp = ?,
+                max_valve_on_min = ?,
+                valve_soak_cooldown_min = ?,
+                nominal_line_flow_lph = ?,
+                updated_at = ?
+            WHERE rule_set_id = 1
+            """,
+            (
+                1 if base["enabled"] else 0,
+                float(base["min_moisture_on_pct"]),
+                float(base["max_moisture_off_pct"]),
+                float(base["vwc_soft_min_pct"]),
+                float(base["vwc_soft_max_pct"]),
+                str(base["vwc_sat_sensors"]),
+                float(base["vwc_sat_factor"]),
+                float(base["vwc_outlier_delta_pct"]),
+                float(base["ph_valid_min"]),
+                float(base["ph_valid_max"]),
+                float(base["ph_cal_min"]),
+                float(base["ph_cal_max"]),
+                float(base["ph_target_default"]),
+                float(base["temp_offset_c"]),
+                float(base["temp_cal_min_c"]),
+                float(base["temp_cal_max_c"]),
+                float(base["ec_control_target_uscm"]),
+                float(base["ec_saline_target_uscm"]),
+                1 if base["ec_hold_zero_dropout"] else 0,
+                float(base["leaf_wetness_max_pct"]),
+                1 if base["mask_inactive_leaf_temp"] else 0,
+                float(base["max_valve_on_min"]),
+                float(base["valve_soak_cooldown_min"]),
+                float(base["nominal_line_flow_lph"]),
+                now_iso,
+            ),
+        )
+        base["updated_at"] = now_iso
+        active = data_cleaning_engine.set_active_calibration_rules(base)
+
+        if apply_to_all_zones:
+            nom_lpm = round(float(active["nominal_line_flow_lph"]) / 60.0, 4)
+            low_alarm = round(max(10.0, float(active["min_moisture_on_pct"]) - 8.0), 1)
+            _exec(
+                cur,
+                "UPDATE zone_configs SET min_moisture = ?, max_moisture = ?, nominal_flow_lpm = ?, updated_at = ?",
+                (float(active["min_moisture_on_pct"]), float(active["max_moisture_off_pct"]), nom_lpm, now_iso),
+            )
+            _exec(
+                cur,
+                """
+                UPDATE system_settings
+                SET default_min_moisture = ?, default_max_moisture = ?, low_moisture_alarm_threshold = ?, updated_at = ?
+                WHERE setting_id = 1
+                """,
+                (float(active["min_moisture_on_pct"]), float(active["max_moisture_off_pct"]), low_alarm, now_iso),
+            )
+        return _normalize_calibration_rule_row(active)
 
 
 def get_water_balance_summary() -> List[Dict[str, Any]]:
@@ -829,7 +1096,7 @@ def store_telemetry_batches(
                         ON CONFLICT (recorded_at, sensor_id) DO NOTHING
                     """, (
                         rec_at, int(s["sensor_id"]), int(s["zone_id"]),
-                        sm, st, sec, ssalt, sph, lh, lt
+                        sm, st, sec, ssalt, sph, lh, (lt if lt is not None else 0.0)
                     ))
                 else:
                     cur.execute("""
@@ -851,6 +1118,7 @@ def store_telemetry_batches(
                         f"Soil EC reached {sec} µS/cm (Salinity: {ssalt} mg/L)."
                     )
 
+            low_m_alarm = max(10.0, float(data_cleaning_engine.get_active_calibration_rules().get("min_moisture_on_pct", 40.0)) - 8.0)
             for z in zones:
                 zid = int(z["zone_id"])
                 is_v_open = bool(z.get("valve_open"))
@@ -863,7 +1131,7 @@ def store_telemetry_batches(
                         (1 if z.get("auto_mode") else 0, 1 if is_v_open else 0, now_iso, zid),
                     )
                 z_moist = z.get("avg_soil_moisture")
-                if z_moist is not None and float(z_moist) < 35.0 and plc_online:
+                if z_moist is not None and float(z_moist) < low_m_alarm and plc_online:
                     _create_alarm_if_needed(
                         cur, rec_at, zid, None,
                         "critical",
