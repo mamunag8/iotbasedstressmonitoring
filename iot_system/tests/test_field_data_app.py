@@ -825,3 +825,130 @@ def test_custom_multiparam_multiphoto_dibl_7in1_and_multiparam_print(monkeypatch
         "chkTagSoilAsPlanter",
     ):
         assert marker in html
+
+
+def test_senspanel_farmhub_iot_settings_parsing_and_fetch(monkeypatch):
+    from app import senspanel_client as spc
+
+    client = TestClient(app)
+
+    # 1. Default SensPanel settings pre-populated for Atauni Horticulture Lab
+    r_cfg = client.get("/api/v1/field-data/senspanel/settings")
+    assert r_cfg.status_code == 200
+    cfg = r_cfg.json()
+    assert cfg["host"] == "https://master.senspanel.com"
+    assert cfg["realm"] == "dibl-iot"
+    assert cfg["username"] == "mamun"
+    assert cfg["asset_id"] == "2mWXRIxC1RkAgedIvsdKJc"
+    assert cfg["has_password"] is False
+    assert "password" not in cfg
+
+    # 2. Saving settings requires Operator PIN
+    r_unauth = client.post("/api/v1/field-data/senspanel/settings", json={"password": "secret"})
+    assert r_unauth.status_code == 403
+
+    r_save = client.post(
+        "/api/v1/field-data/senspanel/settings",
+        headers=PIN_HEADERS,
+        json={"password": "test-sp-password", "default_port": 0},
+    )
+    assert r_save.status_code == 200
+    assert r_save.json()["senspanel_settings"]["has_password"] is True
+    assert "password" not in r_save.json()["senspanel_settings"]
+
+    # 3. Parse live FarmHub OpenRemote asset JSON (auto-detects active Port 2 when Port 1 is '--')
+    sample_asset = {
+        "id": "2mWXRIxC1RkAgedIvsdKJc",
+        "name": "Atauni Horticulture Lab",
+        "type": "farmhub",
+        "attributes": {
+            "SystemData": {
+                "value": {
+                    "Name": "Atauni Horticulture Lab",
+                    "Heartbeat": "19:52    08 Dec Tue",
+                    "NetworkStrength": "-65",
+                    "Uptime": "1h 26m",
+                },
+                "timestamp": 1796737962804,
+            },
+            "EnvData": {
+                "value": {"temperature0": "16.9", "humidity0": "49.3", "light": "25"},
+                "timestamp": 1796737962804,
+            },
+            "NPKData": {
+                "value": {
+                    "moisture01": "--",
+                    "temperature01": "--",
+                    "ec01": "--",
+                    "ph01": "--",
+                    "n-nitrogen01": "--",
+                    "p-phosphorus01": "--",
+                    "k-potassium01": "--",
+                    "moisture02": "63.4",
+                    "temperature02": "21.8",
+                    "ec02": "2480",
+                    "ph02": "6.4",
+                    "n-nitrogen02": "142",
+                    "p-phosphorus02": "58",
+                    "k-potassium02": "215",
+                },
+                "timestamp": 1796737962804,
+            },
+        },
+    }
+    parsed = spc.parse_farmhub_asset_payload(sample_asset, requested_port=0, parameter_key="hh_soil_ec_uscm")
+    assert parsed["status"] == "ok"
+    assert parsed["port_used"] == 2
+    assert parsed["available_ports"] == [2]
+    assert parsed["primary_value"] == 2480.0
+    assert parsed["extra_fields"] == {
+        "hh_soil_vwc_pct": 63.4,
+        "hh_soil_temp_c": 21.8,
+        "hh_soil_ec_uscm": 2480.0,
+        "hh_soil_ph": 6.4,
+        "hh_soil_n_mgkg": 142.0,
+        "hh_soil_p_mgkg": 58.0,
+        "hh_soil_k_mgkg": 215.0,
+    }
+    assert parsed["verification_status"] == "iot_direct"
+    assert parsed["ai_model"] == "senspanel_farmhub_iot"
+
+    # 4. Disconnected probe (all '--') returns no_probe_data cleanly
+    empty_asset = {
+        "id": "2mWXRIxC1RkAgedIvsdKJc",
+        "name": "Atauni Horticulture Lab",
+        "attributes": {
+            "SystemData": {"value": {"Name": "Atauni Horticulture Lab", "Heartbeat": "19:52"}},
+            "NPKData": {"value": {"moisture01": "--", "ec01": "--"}},
+        },
+    }
+    parsed_empty = spc.parse_farmhub_asset_payload(empty_asset, requested_port=0)
+    assert parsed_empty["status"] == "no_probe_data"
+    assert parsed_empty["extra_fields"] == {}
+
+    # 5. Live fetch API endpoint (mocked client) + UI markers
+    async def _fake_fetch(parameter_key=None, port=None, asset_id_override=None):
+        return spc.parse_farmhub_asset_payload(sample_asset, requested_port=port or 0, parameter_key=parameter_key)
+
+    monkeypatch.setattr(spc, "fetch_live_farmhub_reading", _fake_fetch)
+    r_fetch = client.post(
+        "/api/v1/field-data/senspanel/fetch",
+        headers=PIN_HEADERS,
+        json={"parameter_key": "hh_soil_ph"},
+    )
+    assert r_fetch.status_code == 200
+    body = r_fetch.json()
+    assert body["status"] == "ok"
+    assert body["primary_value"] == 6.4
+    assert len(body["extra_fields"]) == 7
+
+    html = client.get("/data-app").text
+    for marker in (
+        "btnFetchSensPanelSingle",
+        "btnFetchSensPanelBatch",
+        "fetchSensPanelLive",
+        "cfgSpHost",
+        "cfgSpAssetId",
+        "saveSensPanelSettings",
+    ):
+        assert marker in html

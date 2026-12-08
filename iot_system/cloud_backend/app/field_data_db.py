@@ -485,6 +485,18 @@ def init_field_data_db() -> None:
                     dual_verify_enabled INTEGER NOT NULL DEFAULT 1,
                     updated_at TEXT NOT NULL
                 );
+
+                CREATE TABLE IF NOT EXISTS field_senspanel_settings (
+                    id INTEGER PRIMARY KEY,
+                    host TEXT NOT NULL DEFAULT 'https://master.senspanel.com',
+                    realm TEXT NOT NULL DEFAULT 'dibl-iot',
+                    username TEXT NOT NULL DEFAULT 'mamun',
+                    password TEXT,
+                    asset_id TEXT NOT NULL DEFAULT '2mWXRIxC1RkAgedIvsdKJc',
+                    asset_name TEXT NOT NULL DEFAULT 'Atauni Horticulture Lab',
+                    default_port INTEGER NOT NULL DEFAULT 0,
+                    updated_at TEXT NOT NULL
+                );
             """)
         else:
             cur.executescript("""
@@ -604,6 +616,18 @@ def init_field_data_db() -> None:
                     dual_verify_enabled INTEGER NOT NULL DEFAULT 1,
                     updated_at TEXT NOT NULL
                 );
+
+                CREATE TABLE IF NOT EXISTS field_senspanel_settings (
+                    id INTEGER PRIMARY KEY,
+                    host TEXT NOT NULL DEFAULT 'https://master.senspanel.com',
+                    realm TEXT NOT NULL DEFAULT 'dibl-iot',
+                    username TEXT NOT NULL DEFAULT 'mamun',
+                    password TEXT,
+                    asset_id TEXT NOT NULL DEFAULT '2mWXRIxC1RkAgedIvsdKJc',
+                    asset_name TEXT NOT NULL DEFAULT 'Atauni Horticulture Lab',
+                    default_port INTEGER NOT NULL DEFAULT 0,
+                    updated_at TEXT NOT NULL
+                );
             """)
 
         now_iso = datetime.now(timezone.utc).isoformat()
@@ -616,11 +640,26 @@ def init_field_data_db() -> None:
                 """,
                 (now_iso,),
             )
+            cur.execute(
+                """
+                INSERT INTO field_senspanel_settings (id, host, realm, username, asset_id, asset_name, default_port, updated_at)
+                VALUES (1, 'https://master.senspanel.com', 'dibl-iot', 'mamun', '2mWXRIxC1RkAgedIvsdKJc', 'Atauni Horticulture Lab', 0, %s)
+                ON CONFLICT (id) DO NOTHING
+                """,
+                (now_iso,),
+            )
         else:
             cur.execute(
                 """
                 INSERT OR IGNORE INTO field_ai_settings (id, provider, primary_model, secondary_model, dual_verify_enabled, updated_at)
                 VALUES (1, 'openrouter', 'google/gemini-2.5-flash', 'openai/gpt-4o', 1, ?)
+                """,
+                (now_iso,),
+            )
+            cur.execute(
+                """
+                INSERT OR IGNORE INTO field_senspanel_settings (id, host, realm, username, asset_id, asset_name, default_port, updated_at)
+                VALUES (1, 'https://master.senspanel.com', 'dibl-iot', 'mamun', '2mWXRIxC1RkAgedIvsdKJc', 'Atauni Horticulture Lab', 0, ?)
                 """,
                 (now_iso,),
             )
@@ -1758,3 +1797,90 @@ def update_ai_settings(payload: Dict[str, Any]) -> Dict[str, Any]:
             (provider, or_key, gem_key, primary_model, secondary_model, dual_verify, now_iso),
         )
     return get_ai_settings(include_secrets=False)
+
+
+# ==============================================================================
+# PIN-Protected SensPanel FarmHub IoT Server Settings
+# ==============================================================================
+
+
+def get_senspanel_settings(include_secrets: bool = False) -> Dict[str, Any]:
+    import os as _os
+
+    with db.get_conn() as conn:
+        cur = conn.cursor()
+        db._exec(cur, "SELECT * FROM field_senspanel_settings WHERE id = 1")
+        rows = db._fetchall_dicts(cur)
+        row = rows[0] if rows else {}
+
+    host = (row.get("host") or _os.getenv("SENSPANEL_HOST") or "https://master.senspanel.com").strip().rstrip("/")
+    realm = (row.get("realm") or _os.getenv("SENSPANEL_REALM") or "dibl-iot").strip()
+    username = (row.get("username") or _os.getenv("SENSPANEL_USERNAME") or "mamun").strip()
+    pw = (row.get("password") or _os.getenv("SENSPANEL_PASSWORD") or "").strip()
+    asset_id = (row.get("asset_id") or _os.getenv("SENSPANEL_ASSET_ID") or "2mWXRIxC1RkAgedIvsdKJc").strip()
+    asset_name = (row.get("asset_name") or _os.getenv("SENSPANEL_ASSET_NAME") or "Atauni Horticulture Lab").strip()
+    try:
+        default_port = int(row.get("default_port") if row.get("default_port") is not None else 0)
+    except (TypeError, ValueError):
+        default_port = 0
+    if default_port not in (0, 1, 2, 3, 4):
+        default_port = 0
+
+    out: Dict[str, Any] = {
+        "host": host,
+        "realm": realm,
+        "username": username,
+        "asset_id": asset_id,
+        "asset_name": asset_name,
+        "default_port": default_port,
+        "has_password": bool(pw),
+        "password_masked": "••••••••" if pw else "",
+        "updated_at": row.get("updated_at"),
+    }
+    if include_secrets:
+        out["password"] = pw
+    return out
+
+
+def update_senspanel_settings(payload: Dict[str, Any]) -> Dict[str, Any]:
+    cur_cfg = get_senspanel_settings(include_secrets=True)
+    now_iso = datetime.now(timezone.utc).isoformat()
+
+    host = str(payload.get("host") or cur_cfg["host"]).strip().rstrip("/")
+    if host and not host.startswith("http://") and not host.startswith("https://"):
+        host = "https://" + host
+    realm = str(payload.get("realm") or cur_cfg["realm"]).strip()
+    username = str(payload.get("username") or cur_cfg["username"]).strip()
+    asset_id = str(payload.get("asset_id") or cur_cfg["asset_id"]).strip()
+    asset_name = str(payload.get("asset_name") or cur_cfg["asset_name"]).strip()
+
+    default_port = cur_cfg["default_port"]
+    if "default_port" in payload and payload["default_port"] is not None:
+        try:
+            p_int = int(payload["default_port"])
+            if p_int in (0, 1, 2, 3, 4):
+                default_port = p_int
+        except (TypeError, ValueError):
+            pass
+
+    pw = cur_cfg["password"]
+    if "password" in payload and payload["password"] is not None:
+        raw_pw = str(payload["password"]).strip()
+        if raw_pw == "CLEAR":
+            pw = ""
+        elif raw_pw and raw_pw != "••••••••":
+            pw = raw_pw
+
+    with db.get_conn() as conn:
+        cur = conn.cursor()
+        db._exec(
+            cur,
+            """
+            UPDATE field_senspanel_settings
+            SET host = ?, realm = ?, username = ?, password = ?,
+                asset_id = ?, asset_name = ?, default_port = ?, updated_at = ?
+            WHERE id = 1
+            """,
+            (host, realm, username, pw, asset_id, asset_name, default_port, now_iso),
+        )
+    return get_senspanel_settings(include_secrets=False)

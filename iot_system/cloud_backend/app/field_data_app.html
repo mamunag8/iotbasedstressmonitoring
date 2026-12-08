@@ -540,7 +540,7 @@
     /* Camera & AI Verification Box */
     .cam-grid {
       display: grid;
-      grid-template-columns: 1fr 1fr;
+      grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
       gap: 8px;
       margin-top: 8px;
     }
@@ -563,6 +563,16 @@
       color: #ffffff;
       border: none;
       box-shadow: 0 3px 10px rgba(37, 99, 235, 0.3);
+    }
+    .cam-btn.iot-cam {
+      background: linear-gradient(135deg, #0d9488, #0f766e);
+      color: #ffffff;
+      border: none;
+      box-shadow: 0 3px 10px rgba(13, 148, 136, 0.32);
+    }
+    .cam-btn.iot-cam:disabled {
+      opacity: 0.65;
+      cursor: wait;
     }
     .ai-verify-box {
       margin-top: 10px;
@@ -1286,6 +1296,9 @@
           <button type="button" class="cam-btn" onclick="document.getElementById('fileGalleryUpload').click()">
             🖼️ Upload Screen / Photo
           </button>
+          <button type="button" class="cam-btn iot-cam" id="btnFetchSensPanelSingle" onclick="fetchSensPanelLive('single')">
+            📡 Fetch FarmHub IoT
+          </button>
         </div>
 
         <!-- AI Side-by-Side Photo Verification Panel -->
@@ -1391,6 +1404,9 @@
           <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
             <button type="button" class="slot-cam-mini solid" onclick="document.getElementById('fileBatchMultiPhotos').click()">
               📸 Upload Multiple Screen Photos Together (SPAD + Porometer + IR + 7-in-1)
+            </button>
+            <button type="button" class="slot-cam-mini" id="btnFetchSensPanelBatch" style="background:linear-gradient(135deg,#0d9488,#0f766e); color:#fff; border:none;" onclick="fetchSensPanelLive('multi')">
+              📡 Fetch Live FarmHub 7-in-1 (IoT)
             </button>
             <span style="font-size:0.72rem; color:var(--text-sub); font-weight:700;">or snap each meter card below!</span>
           </div>
@@ -2139,6 +2155,62 @@
         <div id="lblGemKeyStatus" style="font-size:0.7rem; color:var(--green); margin-top:3px; font-weight:800;"></div>
       </div>
       <button type="button" class="btn-save" style="width:100%;" onclick="saveAISettings()">💾 Save AI Vision Configuration</button>
+
+      <!-- SensPanel FarmHub Live IoT Server Config -->
+      <hr style="margin:14px 0; border:none; border-top:1.5px dashed var(--border);" />
+      <div class="card-title" style="margin-bottom:6px;">
+        <span>📡 SensPanel FarmHub 7-in-1 Live IoT Server</span>
+      </div>
+      <p style="font-size:0.76rem; color:var(--text-sub); margin-bottom:8px;">
+        Fetch live 7-in-1 Soil NPK readings (Moisture, Temp, EC, pH, N, P, K) directly from your SensPanel IoT server when the FarmHub screen is damaged.
+      </p>
+      <div class="multi-grid" style="margin-bottom:8px;">
+        <div class="multi-item">
+          <label>SensPanel OpenRemote Host</label>
+          <input type="text" id="cfgSpHost" placeholder="https://master.senspanel.com" />
+        </div>
+        <div class="multi-item">
+          <label>Realm</label>
+          <input type="text" id="cfgSpRealm" placeholder="dibl-iot" />
+        </div>
+      </div>
+      <div class="multi-grid" style="margin-bottom:8px;">
+        <div class="multi-item">
+          <label>SensPanel Username</label>
+          <input type="text" id="cfgSpUsername" placeholder="mamun" />
+        </div>
+        <div class="multi-item">
+          <label>SensPanel Password</label>
+          <input type="password" id="cfgSpPassword" placeholder="Enter password to update" />
+          <div id="lblSpPassStatus" style="font-size:0.7rem; color:var(--green); margin-top:3px; font-weight:800;"></div>
+        </div>
+      </div>
+      <div class="multi-grid" style="margin-bottom:8px;">
+        <div class="multi-item">
+          <label>FarmHub Device Asset ID</label>
+          <input type="text" id="cfgSpAssetId" placeholder="2mWXRIxC1RkAgedIvsdKJc" />
+        </div>
+        <div class="multi-item">
+          <label>Default 7-in-1 Probe Port</label>
+          <select id="cfgSpPort">
+            <option value="0">Auto (First Active Port)</option>
+            <option value="1">Port 01</option>
+            <option value="2">Port 02</option>
+            <option value="3">Port 03</option>
+            <option value="4">Port 04</option>
+          </select>
+        </div>
+      </div>
+      <div id="spAssetPickerRow" class="hidden" style="margin-bottom:8px;">
+        <label style="font-size:0.72rem; font-weight:800; color:var(--text-muted); display:block; margin-bottom:4px;">Select from your SensPanel Devices</label>
+        <select id="selSpAssetPicker" onchange="onSelectSensPanelAsset(this.value)" style="width:100%;"></select>
+      </div>
+      <div id="lblSpTestStatus" style="font-size:0.74rem; font-weight:800; color:var(--teal); margin-bottom:8px;"></div>
+      <div style="display:grid; grid-template-columns:1fr auto auto; gap:6px;">
+        <button type="button" class="btn-save" style="background:linear-gradient(135deg,#0d9488,#0f766e);" onclick="saveSensPanelSettings()">💾 Save SensPanel IoT</button>
+        <button type="button" class="btn-action" onclick="loadSensPanelDeviceList()">🔍 Devices</button>
+        <button type="button" class="btn-action primary" onclick="testSensPanelFetch()">📡 Test</button>
+      </div>
     </div>
   </div>
 
@@ -3293,6 +3365,7 @@
 
         const camBtnsHtml = grp.camLabel ? `
           <div style="display:flex; gap:5px; flex-wrap:wrap;">
+            ${grp.id === "slot_farmhub" ? `<button type="button" class="slot-cam-mini" style="background:linear-gradient(135deg,#0d9488,#0f766e); color:#fff; border:none;" onclick="fetchSensPanelLive('multi')">📡 Fetch Live IoT</button>` : ""}
             <button type="button" class="slot-cam-mini solid" onclick="triggerSlotPhotoCapture('${grp.id}', '${targetKey}', 'camera')">📷 Snap ${grp.camLabel}</button>
             <button type="button" class="slot-cam-mini" onclick="triggerSlotPhotoCapture('${grp.id}', '${targetKey}', 'gallery')">🖼️ Upload</button>
           </div>
@@ -3302,14 +3375,19 @@
           const meta = STATE.multiFieldMeta[p.key];
           const curVal = savedVals[p.key] !== undefined ? savedVals[p.key] : (meta && meta.ai_value !== null && meta.ai_value !== undefined ? meta.ai_value : "");
           let aiTag = "";
-          if (meta && meta.photo_rel_path) {
+          let boxHighlight = "";
+          if (meta && meta.verification_status === "iot_direct") {
+            aiTag = `<span class="field-ai-tag ok" style="background:#ccfbf1; color:#0f766e; border-color:#14b8a6;" title="Live IoT from ${meta.instrument_detected || 'SensPanel FarmHub'}">📡 Live IoT</span>`;
+            boxHighlight = "border-color:#0d9488;";
+          } else if (meta && meta.photo_rel_path) {
             const isWarn = meta.verification_status === "flagged_mismatch";
             const m2Txt = (meta.ai_secondary_value !== null && meta.ai_secondary_value !== undefined) ? ` M2:${meta.ai_secondary_value}` : "";
             aiTag = `<span class="field-ai-tag ${isWarn ? 'warn' : 'ok'}" title="AI Read: ${meta.ai_value ?? '—'}${m2Txt}">${isWarn ? '⚠️ Check' : '✓ AI'}${m2Txt}</span>`;
+            boxHighlight = "border-color:#0284c7;";
           }
           const planterTag = (STATE.tagSoilAsPlanter && isPlanterLevelParameter(p.key, p.category)) ? ` <span style="color:var(--teal); font-size:0.65rem;">[Pot]</span>` : "";
           return `
-            <div class="multi-item" style="${meta && meta.photo_rel_path ? 'border-color:#0284c7;' : ''}">
+            <div class="multi-item" style="${boxHighlight}">
               <div style="display:flex; justify-content:space-between; align-items:center; gap:4px; margin-bottom:4px;">
                 <label style="margin-bottom:0;">${p.label_en} (${p.unit})${planterTag}${aiTag}</label>
                 <button type="button" onclick="triggerSlotPhotoCapture('${grp.id}', '${p.key}', 'camera')" title="Snap screen photo for ${p.label_en}" style="background:none; border:none; cursor:pointer; font-size:0.9rem; padding:2px 4px;">📷</button>
@@ -3823,7 +3901,9 @@
 
       try {
         const b64 = await compressImageToBase64(file);
-        document.getElementById("imgAiPreview").src = b64;
+        const imgPrevEl = document.getElementById("imgAiPreview");
+        imgPrevEl.style.display = "";
+        imgPrevEl.src = b64;
         document.getElementById("inpMeasureTime").value = localIsoNow();
 
         const resp = await fetch("/api/v1/field-data/ai-read", {
@@ -5552,11 +5632,14 @@
       window.location.href = `/api/v1/field-data/export/${kind}?${qs.toString()}`;
     }
 
-    // AI Settings Modal
+    // AI & SensPanel IoT Settings Modal
     async function openAISettingsModal() {
       if (!getStoredPin()) { openPinModal(); return; }
-      const resp = await fetch("/api/v1/field-data/ai-settings");
-      const cfg = await resp.json();
+      const [aiResp, spResp] = await Promise.all([
+        fetch("/api/v1/field-data/ai-settings"),
+        fetch("/api/v1/field-data/senspanel/settings"),
+      ]);
+      const cfg = await aiResp.json();
       document.getElementById("cfgAiProvider").value = cfg.provider || "openrouter";
       document.getElementById("cfgPrimaryModel").value = cfg.primary_model || "google/gemini-2.5-flash";
       document.getElementById("cfgSecondaryModel").value = cfg.secondary_model || "openai/gpt-4o";
@@ -5565,7 +5648,272 @@
       document.getElementById("cfgGeminiKey").value = "";
       document.getElementById("lblOrKeyStatus").textContent = cfg.has_openrouter_key ? `✓ Saved Key: ${cfg.openrouter_key_masked}` : "No OpenRouter key saved yet";
       document.getElementById("lblGemKeyStatus").textContent = cfg.has_gemini_key ? `✓ Saved Key: ${cfg.gemini_key_masked}` : "No direct Gemini key saved";
+
+      if (spResp.ok) {
+        const sp = await spResp.json();
+        document.getElementById("cfgSpHost").value = sp.host || "https://master.senspanel.com";
+        document.getElementById("cfgSpRealm").value = sp.realm || "dibl-iot";
+        document.getElementById("cfgSpUsername").value = sp.username || "mamun";
+        document.getElementById("cfgSpPassword").value = "";
+        document.getElementById("cfgSpAssetId").value = sp.asset_id || "2mWXRIxC1RkAgedIvsdKJc";
+        document.getElementById("cfgSpPort").value = String(sp.default_port ?? 0);
+        document.getElementById("lblSpPassStatus").textContent = sp.has_password
+          ? `✓ Password Saved (${sp.asset_name || sp.asset_id})`
+          : "No SensPanel password saved yet — enter once to enable live IoT fetch";
+        document.getElementById("lblSpTestStatus").textContent = "";
+      }
       document.getElementById("aiSettingsModal").classList.add("open");
+    }
+
+    async function saveSensPanelSettings() {
+      if (!getStoredPin()) { openPinModal(); return; }
+      const payload = {
+        host: document.getElementById("cfgSpHost").value.trim(),
+        realm: document.getElementById("cfgSpRealm").value.trim(),
+        username: document.getElementById("cfgSpUsername").value.trim(),
+        asset_id: document.getElementById("cfgSpAssetId").value.trim(),
+        default_port: parseInt(document.getElementById("cfgSpPort").value, 10) || 0,
+      };
+      const pwVal = document.getElementById("cfgSpPassword").value.trim();
+      if (pwVal) payload.password = pwVal;
+
+      const resp = await fetch("/api/v1/field-data/senspanel/settings", {
+        method: "POST",
+        headers: apiHeaders(),
+        body: JSON.stringify(payload),
+      });
+      if (resp.status === 403) { openPinModal(); return; }
+      if (resp.ok) {
+        const out = await resp.json();
+        const sp = out.senspanel_settings || {};
+        document.getElementById("cfgSpPassword").value = "";
+        document.getElementById("lblSpPassStatus").textContent = sp.has_password
+          ? `✓ Password Saved (${sp.asset_name || sp.asset_id})`
+          : "No SensPanel password saved yet";
+        document.getElementById("lblSpTestStatus").textContent = "✅ SensPanel IoT settings saved!";
+        showToast("✅ SensPanel FarmHub IoT settings saved!", "#0d9488");
+      } else {
+        const err = await resp.json().catch(() => ({}));
+        document.getElementById("lblSpTestStatus").textContent = `⚠️ Save failed: ${err.detail || resp.status}`;
+      }
+    }
+
+    async function loadSensPanelDeviceList() {
+      if (!getStoredPin()) { openPinModal(); return; }
+      const stEl = document.getElementById("lblSpTestStatus");
+      stEl.textContent = "⏳ Loading devices from SensPanel...";
+      try {
+        const resp = await fetch("/api/v1/field-data/senspanel/assets", { headers: apiHeaders() });
+        if (resp.status === 403) { openPinModal(); return; }
+        const data = await resp.json();
+        if (!resp.ok) {
+          stEl.textContent = `⚠️ ${data.detail || "Failed to load devices"}`;
+          return;
+        }
+        if (data.status === "not_configured") {
+          stEl.textContent = `⚠️ ${data.message}`;
+          return;
+        }
+        const assets = data.assets || [];
+        const sel = document.getElementById("selSpAssetPicker");
+        sel.innerHTML = assets.map(a => `<option value="${a.id}">${a.name} (${a.id})${a.heartbeat ? " — " + a.heartbeat : ""}</option>`).join("");
+        const curId = document.getElementById("cfgSpAssetId").value.trim();
+        if (curId && assets.some(a => a.id === curId)) sel.value = curId;
+        document.getElementById("spAssetPickerRow").classList.remove("hidden");
+        stEl.textContent = `✅ Found ${assets.length} SensPanel device(s).`;
+      } catch (err) {
+        stEl.textContent = `⚠️ Error: ${err.message || err}`;
+      }
+    }
+
+    function onSelectSensPanelAsset(assetId) {
+      if (assetId) document.getElementById("cfgSpAssetId").value = assetId;
+    }
+
+    async function testSensPanelFetch() {
+      if (!getStoredPin()) { openPinModal(); return; }
+      const stEl = document.getElementById("lblSpTestStatus");
+      stEl.textContent = "⏳ Testing live fetch from SensPanel FarmHub...";
+      try {
+        const portVal = parseInt(document.getElementById("cfgSpPort").value, 10) || 0;
+        const assetId = document.getElementById("cfgSpAssetId").value.trim();
+        const resp = await fetch("/api/v1/field-data/senspanel/fetch", {
+          method: "POST",
+          headers: apiHeaders(),
+          body: JSON.stringify({ parameter_key: "hh_soil_vwc_pct", port: portVal, asset_id: assetId || null }),
+        });
+        const data = await resp.json();
+        if (!resp.ok) {
+          stEl.textContent = `⚠️ ${data.detail || "Fetch failed"}`;
+          return;
+        }
+        stEl.textContent = (data.status === "ok" ? "✅ " : "ℹ️ ") + (data.message || "Connected.");
+      } catch (err) {
+        stEl.textContent = `⚠️ Error: ${err.message || err}`;
+      }
+    }
+
+    async function fetchSensPanelLive(mode = "single", portOverride = null) {
+      if (!getStoredPin()) {
+        openPinModal();
+        showToast("Unlock PIN first to fetch live FarmHub IoT data", "#d97706");
+        return;
+      }
+
+      const btnSingle = document.getElementById("btnFetchSensPanelSingle");
+      const btnBatch = document.getElementById("btnFetchSensPanelBatch");
+      if (btnSingle) btnSingle.disabled = true;
+      if (btnBatch) btnBatch.disabled = true;
+
+      const box = document.getElementById("aiVerifyBox");
+      const badge = document.getElementById("aiStatusBadge");
+      const msgEl = document.getElementById("aiMessageText");
+      const extraBox = document.getElementById("aiExtraChannelsBox");
+      const imgPrev = document.getElementById("imgAiPreview");
+      const multiStrip = document.getElementById("multiAiStatusStrip");
+
+      if (mode === "single" && box) {
+        box.classList.add("show");
+        if (imgPrev) imgPrev.style.display = "none";
+        badge.className = "status-pill warn";
+        badge.textContent = "⏳ Fetching Live FarmHub 7-in-1 IoT...";
+        msgEl.textContent = "Connecting to SensPanel IoT server...";
+        extraBox.innerHTML = "";
+      }
+      if (multiStrip) {
+        multiStrip.classList.remove("hidden");
+        multiStrip.textContent = "⏳ Fetching live FarmHub 7-in-1 soil sensor readings from SensPanel IoT server...";
+      }
+
+      try {
+        const targetParam = (mode === "single" && !STATE.customParamOpen) ? STATE.activeParamKey : "hh_soil_vwc_pct";
+        const resp = await fetch("/api/v1/field-data/senspanel/fetch", {
+          method: "POST",
+          headers: apiHeaders(),
+          body: JSON.stringify({
+            parameter_key: targetParam,
+            port: portOverride,
+          }),
+        });
+        if (resp.status === 403) {
+          openPinModal();
+          return;
+        }
+        const data = await resp.json();
+        if (!resp.ok) {
+          throw new Error(data.detail || `HTTP ${resp.status}`);
+        }
+
+        if (data.status === "not_configured") {
+          showToast("⚙️ Enter your SensPanel password in Settings once to enable live IoT fetch!", "#d97706");
+          if (mode === "single" && badge) {
+            badge.className = "status-pill warn";
+            badge.textContent = "⚙️ Setup Needed";
+            msgEl.textContent = data.message || "";
+          }
+          if (multiStrip) multiStrip.textContent = `⚙️ ${data.message || "Configure SensPanel in Settings."}`;
+          openAISettingsModal();
+          return;
+        }
+
+        document.getElementById("inpMeasureTime").value = localIsoNow();
+        const extras = data.extra_fields || {};
+        const extraKeys = Object.keys(extras).filter(k => extras[k] !== null && extras[k] !== undefined && getAllKnownParameters().some(p => p.key === k));
+        const sys = data.system_data || {};
+        const sysSummary = [
+          data.asset_name || "FarmHub",
+          data.port_used ? `Port 0${data.port_used}` : "",
+          sys.heartbeat ? `HB: ${sys.heartbeat}` : "",
+          sys.rssi ? `RSSI: ${sys.rssi} dBm` : "",
+          sys.board_temp_c !== null && sys.board_temp_c !== undefined ? `Amb: ${sys.board_temp_c}°C` : "",
+          sys.board_rh_pct !== null && sys.board_rh_pct !== undefined ? `RH: ${sys.board_rh_pct}%` : "",
+        ].filter(Boolean).join(" • ");
+
+        if (extraKeys.length === 0) {
+          if (mode === "single" && badge) {
+            badge.className = "status-pill warn";
+            badge.textContent = "📡 Connected — Probe '--'";
+            msgEl.textContent = data.message || "No active 7-in-1 soil probe reading on this port.";
+            extraBox.innerHTML = `<div style="font-size:0.73rem; color:var(--text-sub); margin-top:4px;">${sysSummary}</div>`;
+          }
+          if (multiStrip) {
+            multiStrip.textContent = `📡 ${data.message || "Connected, but 7-in-1 probe currently reports '--'."}`;
+          }
+          showToast("📡 FarmHub online, but 7-in-1 soil probe reports '--' (plug in probe)", "#d97706");
+          return;
+        }
+
+        // Apply fetched IoT values to Multi-Parameter Sheet state
+        const preservedVals = captureCurrentMultiInputValues();
+        extraKeys.forEach(k => {
+          if (!getEffectiveMultiParamKeys().includes(k) && STATE.multiPresetMode !== "active_cat") {
+            STATE.selectedMultiParams = [...new Set([...(STATE.selectedMultiParams || []), k])];
+          }
+          applyAiResultToMultiField(k, extras[k], null, data, null);
+          preservedVals[k] = extras[k];
+        });
+        if (STATE.entryLayoutMode === "multi" || mode === "multi") {
+          renderMultiParamForm(preservedVals);
+        }
+
+        // Populate Single-Parameter verification box & group-save state
+        STATE.currentPhotoRelPath = null;
+        STATE.currentAiResult = data;
+        if (mode === "single" && box) {
+          document.getElementById("inpAiExtractedValue").value = data.primary_value !== null && data.primary_value !== undefined ? data.primary_value : "";
+          document.getElementById("inpAiSecondaryCheck").value = `Port 0${data.port_used || 1} Live`;
+          badge.className = "status-pill ok";
+          badge.textContent = `📡 Live FarmHub IoT (${extraKeys.length} params)`;
+          msgEl.textContent = sysSummary;
+
+          const rowsHtml = extraKeys.map(k => {
+            const p = CATALOG.parameters.find(x => x.key === k);
+            return `<div style="display:flex; justify-content:space-between; border-bottom:1px dashed var(--border); padding:2px 0;">
+              <span>${p ? p.label_en : k}</span>
+              <strong>${extras[k]} ${p ? p.unit : ""}</strong>
+            </div>`;
+          }).join("");
+
+          const portBtns = (data.available_ports && data.available_ports.length > 1)
+            ? `<div style="margin-bottom:5px; display:flex; gap:4px; align-items:center; flex-wrap:wrap; font-size:0.7rem;">
+                <strong>Switch Probe Port:</strong>
+                ${data.available_ports.map(pt => `<button type="button" class="btn-action ${pt === data.port_used ? 'primary' : ''}" style="min-height:24px; padding:2px 7px; font-size:0.7rem;" onclick="fetchSensPanelLive('single', ${pt})">Port 0${pt}</button>`).join("")}
+              </div>`
+            : "";
+
+          extraBox.innerHTML = `
+            ${portBtns}
+            <div style="font-size:0.72rem; font-weight:800; color:var(--teal); margin-bottom:4px;">
+              📡 Live SensPanel FarmHub 7-in-1 (${extraKeys.length} readings) — all save together with timestamp:
+            </div>
+            <div style="font-size:0.73rem; background:var(--surface); border:1px solid var(--border); border-radius:8px; padding:6px 8px; margin-bottom:6px;">
+              ${rowsHtml}
+            </div>
+            <label style="display:flex; align-items:center; gap:6px; font-size:0.74rem; font-weight:800; cursor:pointer; margin-bottom:4px;">
+              <input type="checkbox" id="chkSaveAllGroupChannels" checked onchange="updateGroupSaveButtonLabel()" />
+              Save all ${extraKeys.length} FarmHub IoT readings together with timestamp
+            </label>
+          `;
+          const prefixEl = document.getElementById("lblSingleSavePrefix");
+          if (prefixEl) prefixEl.textContent = extraKeys.length > 1 ? `💾 Save All (${extraKeys.length})` : "💾 Save";
+        }
+
+        if (multiStrip) {
+          multiStrip.textContent = `✅ Live IoT fetched ${extraKeys.length} FarmHub 7-in-1 readings (${sysSummary}). Review & tap Save All!`;
+        }
+        showToast(`✅ Fetched ${extraKeys.length} live FarmHub 7-in-1 readings!`, "#0d9488");
+      } catch (err) {
+        if (mode === "single" && badge) {
+          badge.className = "status-pill err";
+          badge.textContent = "IoT Fetch Error";
+          msgEl.textContent = String(err.message || err);
+        }
+        if (multiStrip) multiStrip.textContent = `⚠️ SensPanel IoT Error: ${err.message || err}`;
+        showToast(`⚠️ SensPanel IoT Error: ${err.message || err}`, "#dc2626");
+      } finally {
+        if (btnSingle) btnSingle.disabled = false;
+        if (btnBatch) btnBatch.disabled = false;
+      }
     }
 
     async function saveAISettings() {

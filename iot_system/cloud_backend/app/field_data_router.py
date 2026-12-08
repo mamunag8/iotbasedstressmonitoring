@@ -21,6 +21,7 @@ from pydantic import BaseModel
 
 from . import field_data_ai as fai
 from . import field_data_db as fdb
+from . import senspanel_client as spc
 
 OPERATOR_PIN = os.getenv("OPERATOR_SECURITY_PIN", "atauniiot")
 
@@ -151,6 +152,22 @@ class AISettingsUpdateRequest(BaseModel):
     dual_verify_enabled: Optional[bool] = None
 
 
+class SensPanelSettingsUpdateRequest(BaseModel):
+    host: Optional[str] = None
+    realm: Optional[str] = None
+    username: Optional[str] = None
+    password: Optional[str] = None
+    asset_id: Optional[str] = None
+    asset_name: Optional[str] = None
+    default_port: Optional[int] = None
+
+
+class SensPanelFetchRequest(BaseModel):
+    parameter_key: Optional[str] = "hh_soil_vwc_pct"
+    port: Optional[int] = None
+    asset_id: Optional[str] = None
+
+
 # ==============================================================================
 # HTML & PWA Routes (/data-app)
 # ==============================================================================
@@ -211,6 +228,7 @@ async def get_field_catalog():
         "exp1_treatments": fdb.EXP1_TREATMENTS,
         "parameters": fdb.PARAMETER_CATALOG,
         "ai_settings": fdb.get_ai_settings(include_secrets=False),
+        "senspanel_settings": fdb.get_senspanel_settings(include_secrets=False),
     }
 
 
@@ -227,6 +245,49 @@ async def update_ai_settings_endpoint(
     _verify_pin(x_operator_pin)
     updated = fdb.update_ai_settings(req.model_dump(exclude_none=True))
     return {"status": "saved", "ai_settings": updated}
+
+
+@router.get("/api/v1/field-data/senspanel/settings")
+async def get_senspanel_settings_endpoint():
+    return fdb.get_senspanel_settings(include_secrets=False)
+
+
+@router.post("/api/v1/field-data/senspanel/settings")
+async def update_senspanel_settings_endpoint(
+    req: SensPanelSettingsUpdateRequest,
+    x_operator_pin: Optional[str] = Header(None),
+):
+    _verify_pin(x_operator_pin)
+    updated = fdb.update_senspanel_settings(req.model_dump(exclude_none=True))
+    spc.clear_token_cache()
+    return {"status": "saved", "senspanel_settings": updated}
+
+
+@router.get("/api/v1/field-data/senspanel/assets")
+async def list_senspanel_assets_endpoint(
+    x_operator_pin: Optional[str] = Header(None),
+):
+    _verify_pin(x_operator_pin)
+    try:
+        return await spc.list_senspanel_assets()
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=str(exc))
+
+
+@router.post("/api/v1/field-data/senspanel/fetch")
+async def fetch_senspanel_live_endpoint(
+    req: SensPanelFetchRequest,
+    x_operator_pin: Optional[str] = Header(None),
+):
+    _verify_pin(x_operator_pin)
+    try:
+        return await spc.fetch_live_farmhub_reading(
+            parameter_key=req.parameter_key,
+            port=req.port,
+            asset_id_override=req.asset_id,
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=str(exc))
 
 
 @router.post("/api/v1/field-data/ai-read")
