@@ -53,48 +53,100 @@
       line-height: 1.4;
     }
 
-    /* Top App Header */
+    /* Top App Header — Unified with Main SCADA Dashboard (https://iotserver.ertanyildirim.com) */
     .app-header {
       position: sticky;
       top: 0;
       z-index: 100;
-      background: #0f172a;
-      color: #f8fafc;
-      padding: 10px 14px;
-      border-bottom: 2px solid #0284c7;
-      box-shadow: 0 3px 12px rgba(0, 0, 0, 0.25);
+      background: rgba(255, 255, 255, 0.95);
+      backdrop-filter: blur(10px);
+      color: var(--text);
+      padding: 12px 22px;
+      border-bottom: 1px solid var(--border);
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
     }
-    .header-inner {
-      max-width: 1280px;
-      margin: 0 auto;
+    body.dark .app-header {
+      background: rgba(15, 23, 42, 0.95);
+      border-bottom: 1px solid var(--border);
+    }
+    .header-content {
       display: flex;
+      flex-direction: column;
+      gap: 10px;
+      width: 100%;
+    }
+    .header-main-row {
+      display: flex;
+      flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 8px;
-      flex-wrap: wrap;
+      gap: 12px;
     }
-    .brand {
+    .atauni-logo-wrap {
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 12px;
+      text-decoration: none;
+      color: inherit;
     }
-    .brand img {
-      width: 38px;
-      height: 38px;
+    .atauni-logo-img {
+      width: 56px;
+      height: 56px;
       border-radius: 50%;
-      background: #fff;
+      object-fit: contain;
+      background: #ffffff;
+      border: 2px solid #0284c7;
       padding: 2px;
-      border: 1.5px solid #38bdf8;
+      box-shadow: 0 3px 10px rgba(2, 132, 199, 0.22);
+      flex-shrink: 0;
     }
-    .brand-title {
-      font-size: 0.92rem;
-      font-weight: 900;
-      letter-spacing: -0.01em;
+    .brand h1 {
+      font-size: 1.04rem;
+      font-weight: 800;
+      color: var(--text);
+      letter-spacing: -0.015em;
+      margin-top: 2px;
+      line-height: 1.25;
     }
-    .brand-sub {
-      font-size: 0.68rem;
-      color: #93c5fd;
-      font-weight: 600;
+    .brand p {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      font-weight: 500;
+      margin-top: 1px;
+    }
+    .top-nav-bar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      overflow-x: auto;
+      padding-top: 6px;
+      border-top: 1px solid var(--border);
+      width: 100%;
+    }
+    .top-nav-link {
+      background: transparent;
+      color: var(--text-sub);
+      border: 1px solid transparent;
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+    }
+    .top-nav-link:hover {
+      background: var(--surface-alt);
+      color: var(--primary);
+    }
+    .top-nav-link.active {
+      background: var(--primary);
+      color: #ffffff;
+      box-shadow: 0 2px 6px rgba(2, 132, 199, 0.25);
     }
     .header-actions {
       display: flex;
@@ -103,28 +155,49 @@
       flex-wrap: wrap;
     }
     .h-btn {
-      background: #1e293b;
-      color: #f8fafc;
-      border: 1px solid #334155;
-      padding: 7px 10px;
-      border-radius: 9px;
+      background: var(--surface-alt);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 5px 10px;
+      border-radius: 8px;
       font-size: 0.74rem;
-      font-weight: 800;
+      font-weight: 700;
       cursor: pointer;
       text-decoration: none;
       display: inline-flex;
       align-items: center;
       gap: 5px;
+      transition: all 0.15s ease;
+    }
+    .h-btn:hover {
+      border-color: var(--primary);
+      color: var(--primary);
     }
     .h-btn.unlocked {
+      background: #dcfce7;
+      border-color: #22c55e;
+      color: #15803d;
+    }
+    body.dark .h-btn.unlocked {
       background: #14532d;
       border-color: #22c55e;
       color: #dcfce7;
     }
     .h-btn.locked {
+      background: #ffedd5;
+      border-color: #f97316;
+      color: #9a3412;
+    }
+    body.dark .h-btn.locked {
       background: #7c2d12;
       border-color: #f97316;
       color: #ffedd5;
+    }
+    @media (max-width: 720px) {
+      .app-header { padding: 10px 12px; }
+      .atauni-logo-img { width: 42px; height: 42px; }
+      .brand h1 { font-size: 0.88rem; }
+      .brand p { font-size: 0.68rem; }
     }
 
     /* Main Container */
@@ -1066,25 +1139,51 @@
   <!-- Toast Notification -->
   <div id="toastBox"></div>
 
-  <!-- Top Sticky Header -->
+  <!-- Top Sticky Header (Unified with Main SCADA Dashboard) -->
   <header class="app-header">
-    <div class="header-inner">
-      <div class="brand">
-        <img src="https://atauni.edu.tr/wp-content/uploads/2025/01/cropped-icon-1-192x192.png" alt="Ataturk University" />
-        <div>
-          <div class="brand-title">Atatürk Univ. — PhD Field &amp; Lab Data</div>
-          <div class="brand-sub" id="hdrSubInfo">Exp 2 (IoT × Peat-Perlite × H2S × Humic) • Zero-Error AI</div>
+    <div class="header-content">
+      <div class="header-main-row">
+        <a href="/" class="brand atauni-logo-wrap" title="Main Dashboard">
+          <img
+            src="https://atauni.edu.tr/wp-content/uploads/2025/01/cropped-icon-1-192x192.png"
+            alt="Atatürk Üniversitesi Logo"
+            class="atauni-logo-img"
+            onerror="this.onerror=null; this.src='data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><circle cx=%2250%22 cy=%2250%22 r=%2247%22 fill=%22%230f172a%22 stroke=%22%230284c7%22 stroke-width=%224%22/><text x=%2250%22 y=%2246%22 text-anchor=%22middle%22 fill=%22%2338bdf8%22 font-family=%22Arial%22 font-weight=%22bold%22 font-size=%2216%22>ATATÜRK</text><text x=%2250%22 y=%2264%22 text-anchor=%22middle%22 fill=%22%23ffffff%22 font-family=%22Arial%22 font-weight=%22bold%22 font-size=%2211%22>1957</text></svg>';"
+          />
+          <div>
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+              <span style="font-size:0.68rem; font-weight:900; text-transform:uppercase; letter-spacing:0.06em; padding:2px 8px; border-radius:999px; background:#e0f2fe; color:#0369a1; border:1px solid #7dd3fc;">
+                🏛️ ATATÜRK ÜNİVERSİTESİ (1957) • ZİRAAT FAKÜLTESİ
+              </span>
+              <span style="font-size:0.68rem; font-weight:800; color:var(--teal);">
+                📍 Erzurum, Türkiye (1890m Elevation)
+              </span>
+            </div>
+            <h1>Atatürk University Faculty of Agriculture — Continuous IoT-based Stress Monitoring and Automatic Fertigation Controlling System</h1>
+            <p id="hdrSubInfo">PhD Field &amp; Lab Data Collection • Exp 2 (IoT × Peat-Perlite × H2S × Humic) • Dual-AI Vision &amp; Live FarmHub 7-in-1 IoT</p>
+          </div>
+        </a>
+
+        <div class="header-actions">
+          <button type="button" class="h-btn" id="btnOfflineQueue" style="display:none; background:#fef3c7; border-color:#f59e0b; color:#92400e;" onclick="syncOfflineQueue()">⚡ Sync (0)</button>
+          <button type="button" class="h-btn" style="border-color:#14b8a6; color:var(--teal);" onclick="openGuideModal()" title="Step-by-Step Beginner Field Tutorial">📖 Guide</button>
+          <button type="button" class="h-btn" onclick="openAISettingsModal()" title="Configure AI Vision &amp; SensPanel FarmHub IoT">⚙️ AI / IoT</button>
+          <button type="button" class="h-btn" onclick="toggleDarkMode()" title="Day / Dark Mode">🌙</button>
+          <button type="button" class="h-btn locked" id="btnPinState" onclick="openPinModal()" title="Security PIN / Read-Only Mode">🔒 Unlock PIN</button>
         </div>
       </div>
-      <div class="header-actions">
-        <a href="/" class="h-btn" title="Back to PLC Irrigation SCADA">🌿 SCADA</a>
-        <a href="/digital-twin" class="h-btn" style="background:#6d28d9; border-color:#8b5cf6;" title="Open 64-Planter Sera 5 Digital Twin">🔮 Twin</a>
-        <button type="button" class="h-btn" id="btnOfflineQueue" style="display:none; background:#b45309;" onclick="syncOfflineQueue()">⚡ Sync (0)</button>
-        <button type="button" class="h-btn" style="background:#0f766e; border-color:#14b8a6;" onclick="openGuideModal()" title="Step-by-Step Beginner Field Tutorial">📖 Guide</button>
-        <button type="button" class="h-btn" onclick="openAISettingsModal()" title="Configure OpenRouter / Gemini Vision API">⚙️ AI Key</button>
-        <button type="button" class="h-btn" onclick="toggleDarkMode()" title="Sunlight / Dark Theme">🌓</button>
-        <button type="button" class="h-btn locked" id="btnPinState" onclick="openPinModal()">🔒 Unlock PIN</button>
-      </div>
+
+      <!-- Unified Main Menu Bar (Matches Main SCADA Dashboard) -->
+      <nav class="top-nav-bar" aria-label="Main Menu">
+        <a class="top-nav-link" href="/">🌿 Dashboard</a>
+        <a class="top-nav-link" href="/?tab=details">📈 Graphs</a>
+        <a class="top-nav-link" href="/?tab=basicRules">🎛️ Settings</a>
+        <a class="top-nav-link" href="/?tab=sensors">📡 Sensors</a>
+        <a class="top-nav-link" href="/?tab=database">🗄️ Export</a>
+        <a class="top-nav-link" href="/stress">🧬 Stress, Recovery &amp; Notes</a>
+        <a class="top-nav-link active" href="/data-app">📋 Field &amp; Lab Data</a>
+        <a class="top-nav-link" href="/digital-twin" style="border-color:#7c3aed; background:rgba(124,58,237,0.10); color:#7c3aed;">🔮 Digital Twin</a>
+      </nav>
     </div>
   </header>
 
