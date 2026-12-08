@@ -363,7 +363,7 @@ def test_v223_plc_hmi_calibration_rules_and_40_75_hysteresis_api():
     assert r_get.status_code == 200
     cal = r_get.json()["calibration_rules"]
     assert cal["enabled"] is True
-    assert cal["min_moisture_on_pct"] == 60.0
+    assert cal["min_moisture_on_pct"] == 40.0
     assert cal["max_moisture_off_pct"] == 75.0
     assert cal["vwc_soft_min_pct"] == 36.0
     assert cal["vwc_soft_max_pct"] == 78.0
@@ -372,7 +372,7 @@ def test_v223_plc_hmi_calibration_rules_and_40_75_hysteresis_api():
 
     zcfgs = {c["zone_id"]: c for c in db.get_zone_configs()}
     for zid in range(1, 9):
-        assert zcfgs[zid]["min_moisture"] == 60.0
+        assert zcfgs[zid]["min_moisture"] == 40.0
         assert zcfgs[zid]["max_moisture"] == 75.0
 
     # 2. Verify live VWC drying at 38.5% passes through <= 40% ON and outlier probe is excluded
@@ -450,12 +450,12 @@ def test_v223_plc_hmi_calibration_rules_and_40_75_hysteresis_api():
     assert upd_body["system_settings"]["default_min_moisture"] == 42.0
     assert upd_body["system_settings"]["default_max_moisture"] == 74.0
 
-    # Reset back to scientific defaults (60.0% ON / 75.0% OFF)
+    # Reset back to scientific defaults (40.0% ON / 75.0% OFF)
     r_rst = client.post(
         "/api/v1/rules/calibration",
         headers={"X-Operator-Pin": "atauniiot"},
         json={"reset_defaults": True, "apply_to_all_zones": True},
     )
     assert r_rst.status_code == 200
-    assert r_rst.json()["calibration_rules"]["min_moisture_on_pct"] == 60.0
+    assert r_rst.json()["calibration_rules"]["min_moisture_on_pct"] == 40.0
     assert r_rst.json()["calibration_rules"]["max_moisture_off_pct"] == 75.0

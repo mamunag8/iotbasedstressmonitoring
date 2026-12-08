@@ -1,0 +1,844 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sera 5 Digital Twin Studio — Experiment 2 (64 Planters)</title>
+  <style>
+    :root {
+      --bg: #f3f8fc;
+      --bg-subtle: #e8f2fa;
+      --surface: #ffffff;
+      --border: #d8e6f3;
+      --border-strong: #b9d3ea;
+      --text-primary: #0f172a;
+      --text-secondary: #334155;
+      --text-muted: #64748b;
+      --primary: #0284c7;
+      --primary-light: #e0f2fe;
+      --teal: #0d9488;
+      --teal-light: #ccfbf1;
+      --violet: #7c3aed;
+      --violet-light: #ede9fe;
+      --amber: #d97706;
+      --amber-light: #fef3c7;
+      --danger: #dc2626;
+      --danger-light: #fee2e2;
+      --ok: #15803d;
+      --ok-light: #dcfce7;
+      --shadow: 0 4px 14px rgba(15, 23, 42, 0.06);
+    }
+    body.dark-mode {
+      --bg: #090d16;
+      --bg-subtle: #0f172a;
+      --surface: #131c2e;
+      --border: #1e293b;
+      --border-strong: #334155;
+      --text-primary: #f8fafc;
+      --text-secondary: #cbd5e1;
+      --text-muted: #94a3b8;
+      --primary: #38bdf8;
+      --primary-light: rgba(56, 189, 248, 0.15);
+      --teal: #2dd4bf;
+      --teal-light: rgba(45, 212, 191, 0.15);
+      --violet: #a78bfa;
+      --violet-light: rgba(167, 139, 250, 0.15);
+      --amber: #fbbf24;
+      --amber-light: rgba(251, 191, 36, 0.15);
+      --danger: #f87171;
+      --danger-light: rgba(248, 113, 113, 0.15);
+      --ok: #4ade80;
+      --ok-light: rgba(74, 222, 128, 0.15);
+      --shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-variant-numeric: tabular-nums; }
+    body { background: var(--bg); color: var(--text-primary); min-height: 100vh; padding-bottom: 48px; line-height: 1.45; }
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 20px;
+      position: sticky; top: 0; z-index: 40;
+      box-shadow: var(--shadow);
+    }
+    .header-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand h1 { font-size: 1.05rem; font-weight: 800; }
+    .brand p { font-size: 0.74rem; color: var(--text-muted); }
+    .nav-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border); }
+    .nav-pill {
+      padding: 6px 12px; border-radius: 8px; font-size: 0.8rem; font-weight: 700;
+      text-decoration: none; color: var(--text-secondary); border: 1px solid transparent;
+      background: transparent; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+    }
+    .nav-pill:hover { background: var(--bg-subtle); color: var(--primary); }
+    .nav-pill.active { background: var(--violet); color: #fff; box-shadow: 0 2px 8px rgba(124, 58, 237, 0.3); }
+    .btn {
+      padding: 6px 12px; border-radius: 8px; font-size: 0.78rem; font-weight: 700;
+      border: 1px solid var(--border-strong); background: var(--surface); color: var(--text-primary);
+      cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 5px;
+    }
+    .btn:hover { border-color: var(--primary); color: var(--primary); }
+    .btn-primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .btn-primary:hover { color: #fff; opacity: 0.92; }
+    .btn-violet { background: var(--violet); color: #fff; border-color: var(--violet); }
+    .btn-violet:hover { color: #fff; opacity: 0.92; }
+    .container { max-width: 1520px; margin: 16px auto; padding: 0 16px; display: flex; flex-direction: column; gap: 16px; }
+
+    /* Safety Shield Banner */
+    .safety-banner {
+      background: linear-gradient(135deg, rgba(13, 148, 136, 0.12), rgba(124, 58, 237, 0.10));
+      border: 1.5px solid var(--teal);
+      border-radius: 14px; padding: 12px 16px;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+    }
+    .badge {
+      display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px;
+      border-radius: 999px; font-size: 0.72rem; font-weight: 800;
+    }
+    .badge-ok { background: var(--ok-light); color: var(--ok); border: 1px solid var(--ok); }
+    .badge-violet { background: var(--violet-light); color: var(--violet); border: 1px solid var(--violet); }
+    .badge-amber { background: var(--amber-light); color: var(--amber); border: 1px solid var(--amber); }
+    .badge-danger { background: var(--danger-light); color: var(--danger); border: 1px solid var(--danger); }
+
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(185px, 1fr)); gap: 10px; }
+    .kpi-card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+      padding: 12px 14px; box-shadow: var(--shadow);
+    }
+    .kpi-label { font-size: 0.72rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.03em; }
+    .kpi-val { font-size: 1.35rem; font-weight: 900; margin-top: 4px; }
+    .kpi-sub { font-size: 0.72rem; color: var(--text-secondary); margin-top: 2px; }
+
+    .card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+      padding: 16px; box-shadow: var(--shadow);
+    }
+    .card-head {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 10px; margin-bottom: 12px; padding-bottom: 8px; border-bottom: 1px solid var(--border);
+    }
+    .card-title { font-size: 0.95rem; font-weight: 800; display: flex; align-items: center; gap: 8px; }
+
+    /* 64-Planter Spatial Map */
+    .layer-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+    .layer-btn {
+      padding: 5px 10px; border-radius: 8px; font-size: 0.74rem; font-weight: 700;
+      border: 1px solid var(--border-strong); background: var(--bg-subtle); color: var(--text-secondary); cursor: pointer;
+    }
+    .layer-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .greenhouse-wrap { overflow-x: auto; padding-bottom: 6px; }
+    .greenhouse-grid {
+      display: grid; grid-template-columns: 44px repeat(8, minmax(74px, 1fr)) 16px repeat(8, minmax(74px, 1fr));
+      gap: 5px; min-width: 1240px; align-items: stretch;
+    }
+    .arm-banner {
+      text-align: center; font-size: 0.75rem; font-weight: 800; padding: 5px; border-radius: 8px;
+      letter-spacing: 0.03em;
+    }
+    .arm-iot { grid-column: 2 / span 8; background: var(--primary-light); color: var(--primary); }
+    .arm-man { grid-column: 11 / span 8; background: var(--amber-light); color: var(--amber); }
+    .row-hdr {
+      display: flex; align-items: center; justify-content: center; font-size: 0.76rem; font-weight: 900;
+      background: var(--bg-subtle); border-radius: 8px; color: var(--text-secondary);
+    }
+    .aisle {
+      background: repeating-linear-gradient(45deg, transparent, transparent 6px, rgba(100,116,139,0.12) 6px, rgba(100,116,139,0.12) 12px);
+      border-radius: 6px;
+    }
+    .planter-cell {
+      border-radius: 9px; padding: 6px 5px; cursor: pointer; border: 2px solid transparent;
+      transition: transform 0.12s ease, box-shadow 0.12s ease;
+      display: flex; flex-direction: column; justify-content: space-between; min-height: 76px;
+      position: relative;
+    }
+    .planter-cell:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(2,132,199,0.22); }
+    .planter-cell.selected { border-color: #facc15 !important; box-shadow: 0 0 0 3px rgba(250,204,21,0.45); }
+    .p-top { display: flex; justify-content: space-between; align-items: center; font-size: 0.68rem; font-weight: 900; }
+    .p-val { font-size: 0.92rem; font-weight: 900; text-align: center; margin: 3px 0; }
+    .p-sub { font-size: 0.62rem; text-align: center; opacity: 0.92; font-weight: 700; }
+    .mode-tag {
+      font-size: 0.56rem; font-weight: 800; padding: 1px 4px; border-radius: 4px;
+      background: rgba(0, 0, 0, 0.25); color: #fff;
+    }
+    .drip-dot {
+      width: 7px; height: 7px; border-radius: 50%; background: #38bdf8;
+      box-shadow: 0 0 6px #38bdf8; display: inline-block; animation: pulse 1.2s infinite;
+    }
+    @keyframes pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.4; transform: scale(1.3); } }
+
+    .two-col { display: grid; grid-template-columns: 1.25fr 1fr; gap: 16px; }
+    @media (max-width: 1080px) { .two-col { grid-template-columns: 1fr; } }
+
+    .tank-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+    .tank-card { background: var(--bg-subtle); border: 1px solid var(--border); border-radius: 10px; padding: 10px; }
+    .tank-bar-bg { height: 10px; background: var(--border); border-radius: 999px; overflow: hidden; margin: 6px 0; }
+    .tank-bar-fill { height: 100%; border-radius: 999px; transition: width 0.3s ease; }
+
+    .slider-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 10px; margin-bottom: 12px; }
+    .slider-box { background: var(--bg-subtle); border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; }
+    .slider-box label { display: flex; justify-content: space-between; font-size: 0.74rem; font-weight: 700; margin-bottom: 4px; }
+    .slider-box input[type="range"] { width: 100%; accent-color: var(--violet); }
+
+    .chart-box { background: var(--bg-subtle); border: 1px solid var(--border); border-radius: 12px; padding: 10px; }
+    svg.dt-svg { width: 100%; height: 220px; display: block; }
+
+    table.dt-table { width: 100%; border-collapse: collapse; font-size: 0.76rem; }
+    table.dt-table th, table.dt-table td { padding: 7px 8px; border-bottom: 1px solid var(--border); text-align: left; }
+    table.dt-table th { background: var(--bg-subtle); font-weight: 800; color: var(--text-secondary); }
+
+    .adv-item {
+      border: 1px solid var(--border); border-left: 4px solid var(--primary);
+      border-radius: 10px; padding: 10px 12px; margin-bottom: 8px; background: var(--bg-subtle);
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px;
+    }
+    .adv-item.warning { border-left-color: var(--amber); }
+    .adv-item.critical { border-left-color: var(--danger); }
+    .adv-item.ok { border-left-color: var(--ok); }
+
+    .inspector-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin-top: 8px; }
+    .ins-metric { background: var(--bg-subtle); border: 1px solid var(--border); border-radius: 8px; padding: 7px 9px; }
+    .ins-metric .k { font-size: 0.66rem; color: var(--text-muted); font-weight: 700; }
+    .ins-metric .v { font-size: 0.92rem; font-weight: 900; margin-top: 2px; }
+    .toast {
+      position: fixed; bottom: 18px; right: 18px; z-index: 99;
+      background: #0f172a; color: #f8fafc; padding: 10px 16px; border-radius: 10px;
+      font-size: 0.8rem; font-weight: 700; box-shadow: 0 8px 24px rgba(0,0,0,0.35);
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="header-top">
+      <div class="brand">
+        <span style="font-size:1.6rem;">🔮</span>
+        <div>
+          <h1>Sera 5 Digital Twin Studio — PhD Experiment 2</h1>
+          <p>Hybrid Physics + Data-Assimilated 64-Planter Virtual Twin (32 IoT + 32 Manual | 80 mM NaCl x 25 uM NaHS x 4 mL/L Humic)</p>
+        </div>
+      </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+        <button class="btn" id="btnPin" onclick="promptOperatorPin()">🔒 Unlock PIN</button>
+        <button class="btn" onclick="toggleTheme()">🌗 Theme</button>
+        <button class="btn" onclick="loadAllTwinData()">🔄 Refresh</button>
+        <a class="btn btn-primary" href="/api/v1/digital-twin/export/excel" target="_blank">📊 Export PhD Excel (.xlsx)</a>
+      </div>
+    </div>
+    <nav class="nav-bar" aria-label="Main Menu">
+      <a class="nav-pill" href="/">🌿 SCADA Dashboard</a>
+      <a class="nav-pill" href="/stress">🧬 Stress, Recovery &amp; Notes</a>
+      <a class="nav-pill" href="/data-app">📋 Field &amp; Lab Data</a>
+      <a class="nav-pill active" href="/digital-twin">🔮 Digital Twin (64 Planters)</a>
+    </nav>
+  </header>
+
+  <div class="container">
+    <!-- Safety & Protocol Shield -->
+    <div class="safety-banner">
+      <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px;">
+        <span class="badge badge-ok" id="badgeAnovaLock">🛡️ ANOVA PROTOCOL LOCK: ON</span>
+        <span class="badge badge-violet" id="badgeMode">MODE: SHADOW_PREDICTIVE</span>
+        <span class="badge badge-amber" id="badgePulse">🧪 Next H2S+HS Pulse: —</span>
+      </div>
+      <div style="font-size:0.76rem; color:var(--text-secondary); font-weight:600;" id="safetySummary">
+        Zero PLC firmware changes. Autonomous setpoint mutation is locked OFF to protect ongoing split-split-plot ANOVA.
+      </div>
+    </div>
+
+    <!-- Top KPI Strip -->
+    <div class="kpi-grid">
+      <div class="kpi-card">
+        <div class="kpi-label">Crop Age &amp; Sync</div>
+        <div class="kpi-val" id="kpiDat">— DAT</div>
+        <div class="kpi-sub" id="kpiRecordedAt">Latest PLC: —</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Twin Spatial Coverage</div>
+        <div class="kpi-val" id="kpiCoverage">64 Planters</div>
+        <div class="kpi-sub" id="kpiCoverageSub">24 RS485 + 8 Virtual R4 + 32 Manual</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Next Valve Trigger ETA</div>
+        <div class="kpi-val" id="kpiNextValve">—</div>
+        <div class="kpi-sub" id="kpiNextValveSub">Earliest predicted auto-irrigation</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">48h Projected Water</div>
+        <div class="kpi-val" id="kpiWater48h">— L</div>
+        <div class="kpi-sub">Across all 8 IoT drip lines</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Hindcast Validation (+6h VWC)</div>
+        <div class="kpi-val" id="kpiValR2">Loading...</div>
+        <div class="kpi-sub" id="kpiValRmse">RMSE: — | NSE: —</div>
+      </div>
+    </div>
+
+    <!-- Interactive 64-Planter Sera 5 Spatial Twin Map -->
+    <div class="card">
+      <div class="card-head">
+        <div class="card-title">🗺️ Interactive Sera 5 64-Planter Digital Twin Map (Cols 1-8 IoT | Mirror Cols 9-16 Manual)</div>
+        <div class="layer-tabs" id="layerTabs">
+          <button class="layer-btn active" data-layer="vwc" onclick="setMapLayer('vwc', this)">💧 Moisture (VWC %)</button>
+          <button class="layer-btn" data-layer="ec" onclick="setMapLayer('ec', this)">🧂 Pore EC (dS/m)</button>
+          <button class="layer-btn" data-layer="psi" onclick="setMapLayer('psi', this)">🔥 Stress (PSI)</button>
+          <button class="layer-btn" data-layer="h2s" onclick="setMapLayer('h2s', this)">🧪 Active H2S (uM)</button>
+          <button class="layer-btn" data-layer="yield" onclick="setMapLayer('yield', this)">🍅 Yield Potential (%)</button>
+          <button class="layer-btn" data-layer="treatment" onclick="setMapLayer('treatment', this)">🎨 Treatment Map</button>
+        </div>
+      </div>
+      <div class="greenhouse-wrap">
+        <div class="greenhouse-grid" id="greenhouseGrid"></div>
+      </div>
+      <div style="margin-top:8px; font-size:0.72rem; color:var(--text-muted); display:flex; flex-wrap:wrap; gap:14px;">
+        <span><b>[RS485]</b> = Live 5-min wired PLC sensor (24 planters)</span>
+        <span><b>[V-R4]</b> = Virtual Soft-Sensor IoT Replicate 4 (8 planters)</span>
+        <span><b>[V+HH]</b> = Virtual Soft-Sensor + Handheld Assimilated Manual Arm (32 planters)</span>
+        <span><span class="drip-dot"></span> = Solenoid Valve Currently Open</span>
+      </div>
+    </div>
+
+    <!-- Planter Inspector + 8 Shared 100 L Tanks -->
+    <div class="two-col">
+      <div class="card">
+        <div class="card-head">
+          <div class="card-title" id="inspectorTitle">🔍 Planter Digital Twin Inspector — Click any planter above</div>
+          <span class="badge badge-violet" id="inspectorModeBadge">—</span>
+        </div>
+        <div id="inspectorBody" style="font-size:0.8rem; color:var(--text-secondary);">
+          Select any of the 64 planters to inspect live physical vs virtual sensor states, osmotic potential, active H2S(aq), and assimilated biometrics from /data-app.
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <div class="card-title">🛢️ Shared 100 L Treatment Tanks (80 L Working Batches)</div>
+          <span style="font-size:0.72rem; color:var(--text-muted);">4 IoT + 4 Manual planters per tank</span>
+        </div>
+        <div class="tank-grid" id="tankGrid"></div>
+      </div>
+    </div>
+
+    <!-- Counterfactual What-If Sandbox + 48h Forward Forecast -->
+    <div class="card">
+      <div class="card-head">
+        <div class="card-title">🧪 48-Hour Forward Forecast &amp; Counterfactual What-If Sandbox (100% Virtual — Zero Hardware Impact)</div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+          <select id="simZoneSelect" class="btn" onchange="syncSlidersToZone(); runWhatIf();">
+            <option value="1">Line 1 — T1 (I-C-0: 0 NaCl)</option>
+            <option value="2">Line 2 — T2 (I-C-H2S: 0 NaCl + 25 uM)</option>
+            <option value="3">Line 3 — T3 (I-C-HS: 0 NaCl + 4 mL/L)</option>
+            <option value="4">Line 4 — T4 (I-C-H2S+HS: 0 NaCl Combo)</option>
+            <option value="5" selected>Line 5 — T5 (I-S-0: 80 mM NaCl Control)</option>
+            <option value="6">Line 6 — T6 (I-S-H2S: 80 mM + 25 uM NaHS)</option>
+            <option value="7">Line 7 — T7 (I-S-HS: 80 mM + 4 mL/L HS)</option>
+            <option value="8">Line 8 — T8 (I-S-H2S+HS: 80 mM Combo)</option>
+          </select>
+          <button class="btn btn-violet" onclick="runWhatIf()">▶ Run Simulation</button>
+          <button class="btn" onclick="saveWhatIfScenario()">💾 Save Scenario (PIN)</button>
+        </div>
+      </div>
+
+      <div class="slider-grid">
+        <div class="slider-box">
+          <label><span>Valve ON VWC (%)</span><strong id="lblMinM">60%</strong></label>
+          <input type="range" id="slMinM" min="35" max="70" step="1" value="60" oninput="document.getElementById('lblMinM').textContent=this.value+'%'" onchange="runWhatIf()">
+        </div>
+        <div class="slider-box">
+          <label><span>Valve OFF VWC (%)</span><strong id="lblMaxM">75%</strong></label>
+          <input type="range" id="slMaxM" min="55" max="85" step="1" value="75" oninput="document.getElementById('lblMaxM').textContent=this.value+'%'" onchange="runWhatIf()">
+        </div>
+        <div class="slider-box">
+          <label><span>Salinity NaCl (mM)</span><strong id="lblNacl">80 mM</strong></label>
+          <input type="range" id="slNacl" min="0" max="120" step="5" value="80" oninput="document.getElementById('lblNacl').textContent=this.value+' mM'" onchange="runWhatIf()">
+        </div>
+        <div class="slider-box">
+          <label><span>NaHS H2S Donor (uM)</span><strong id="lblNahs">25 uM</strong></label>
+          <input type="range" id="slNahs" min="0" max="100" step="5" value="25" oninput="document.getElementById('lblNahs').textContent=this.value+' uM'" onchange="runWhatIf()">
+        </div>
+        <div class="slider-box">
+          <label><span>Humic LIQHUMUS (mL/L)</span><strong id="lblHumic">4.0 mL/L</strong></label>
+          <input type="range" id="slHumic" min="0" max="8" step="0.5" value="4.0" oninput="document.getElementById('lblHumic').textContent=this.value+' mL/L'" onchange="runWhatIf()">
+        </div>
+        <div class="slider-box">
+          <label><span>Climate Temp Shift (C)</span><strong id="lblTemp">+0.0 C</strong></label>
+          <input type="range" id="slTemp" min="-4" max="6" step="0.5" value="0" oninput="document.getElementById('lblTemp').textContent=(this.value>=0?'+':'')+this.value+' C'" onchange="runWhatIf()">
+        </div>
+      </div>
+
+      <div class="kpi-grid" style="margin-bottom:12px;" id="simDeltaStrip"></div>
+
+      <div class="two-col">
+        <div class="chart-box">
+          <div style="font-size:0.78rem; font-weight:800; margin-bottom:6px;">📈 48h Substrate VWC (%) — Solid: Baseline | Dashed: What-If</div>
+          <svg id="svgVwcForecast" class="dt-svg" viewBox="0 0 600 220"></svg>
+        </div>
+        <div class="chart-box">
+          <div style="font-size:0.78rem; font-weight:800; margin-bottom:6px;">🧂 48h Hilhorst Pore-Water EC (uS/cm) — Solid: Baseline | Dashed: What-If</div>
+          <svg id="svgEcForecast" class="dt-svg" viewBox="0 0 600 220"></svg>
+        </div>
+      </div>
+    </div>
+
+    <!-- Q1 Model Validation + HITL Advisory Center -->
+    <div class="two-col">
+      <div class="card">
+        <div class="card-head">
+          <div class="card-title">📐 Q1 Model Validation &amp; Parity Studio (Rolling Hindcast + Soft-Sensor vs Handheld)</div>
+          <select id="valHorizonSel" class="btn" onchange="loadValidation()">
+            <option value="6" selected>+6h Hindcast</option>
+            <option value="12">+12h Hindcast</option>
+            <option value="24">+24h Hindcast</option>
+          </select>
+        </div>
+        <div class="chart-box" style="margin-bottom:10px;">
+          <div style="font-size:0.76rem; font-weight:800; margin-bottom:4px;">Observed vs Predicted VWC (%) — 1:1 Parity Line</div>
+          <svg id="svgParity" class="dt-svg" viewBox="0 0 520 210"></svg>
+        </div>
+        <div style="overflow-x:auto;">
+          <table class="dt-table" id="valTable">
+            <thead><tr><th>Scope</th><th>N</th><th>R2</th><th>RMSE</th><th>MAE</th><th>NSE</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <div class="card-title">🧭 Protocol-Safe Human-in-the-Loop Advisory Center</div>
+          <span class="badge badge-ok">Read-Only / PIN Audit</span>
+        </div>
+        <div id="advisoryList"></div>
+        <div style="margin-top:14px;">
+          <div style="font-size:0.78rem; font-weight:800; margin-bottom:6px;">Assimilated Line Physics Parameters (7-Day Online Calibration)</div>
+          <div style="overflow-x:auto;">
+            <table class="dt-table" id="paramTable">
+              <thead><tr><th>Line</th><th>Code</th><th>k_ET (%/h)</th><th>eta_L</th><th>Next Valve</th><th>Yield Pot.</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    let twinState = null;
+    let activeLayer = "vwc";
+    let selectedPlotCode = null;
+    let operatorPin = sessionStorage.getItem("dt_operator_pin") || "";
+
+    function showToast(msg, ms = 3200) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.style.display = "block";
+      clearTimeout(el._t);
+      el._t = setTimeout(() => { el.style.display = "none"; }, ms);
+    }
+
+    function toggleTheme() {
+      document.body.classList.toggle("dark-mode");
+      localStorage.setItem("dt_dark", document.body.classList.contains("dark-mode") ? "1" : "0");
+    }
+    if (localStorage.getItem("dt_dark") === "1") document.body.classList.add("dark-mode");
+
+    function updatePinButton() {
+      const btn = document.getElementById("btnPin");
+      if (operatorPin) {
+        btn.textContent = "🔓 PIN Unlocked";
+        btn.style.borderColor = "var(--ok)";
+        btn.style.color = "var(--ok)";
+      } else {
+        btn.textContent = "🔒 Unlock PIN";
+      }
+    }
+    updatePinButton();
+
+    function promptOperatorPin() {
+      const p = window.prompt("Enter Operator Security PIN to save scenarios or log HITL advisory decisions:", operatorPin || "");
+      if (p !== null) {
+        operatorPin = p.trim();
+        sessionStorage.setItem("dt_operator_pin", operatorPin);
+        updatePinButton();
+        showToast(operatorPin ? "Operator PIN stored for this browser session." : "PIN cleared (Read-Only mode).");
+      }
+    }
+
+    function setMapLayer(layer, btn) {
+      activeLayer = layer;
+      document.querySelectorAll("#layerTabs .layer-btn").forEach(b => b.classList.remove("active"));
+      if (btn) btn.classList.add("active");
+      if (twinState) renderGreenhouseMap();
+    }
+
+    function colorForLayer(p) {
+      if (activeLayer === "treatment") return { bg: p.map_bg_hex, fg: p.map_text_hex, val: p.treatment, sub: p.plot_label };
+      if (activeLayer === "vwc") {
+        const v = p.vwc_pct;
+        let bg = "#0284c7", fg = "#fff";
+        if (v < 50) { bg = "#dc2626"; }
+        else if (v < 60) { bg = "#d97706"; }
+        else if (v <= 75) { bg = "#0d9488"; }
+        else { bg = "#1d4ed8"; }
+        return { bg, fg, val: `${v.toFixed(1)}%`, sub: p.treatment };
+      }
+      if (activeLayer === "ec") {
+        const e = p.pore_ec_dsm;
+        let bg = "#15803d", fg = "#fff";
+        if (e >= 8.5) bg = "#b91c1c";
+        else if (e >= 6.0) bg = "#c2410c";
+        else if (e >= 3.2) bg = "#ca8a04";
+        return { bg, fg, val: `${e.toFixed(2)}`, sub: `${p.osmotic_potential_mpa} MPa` };
+      }
+      if (activeLayer === "psi") {
+        const s = p.psi;
+        let bg = "#15803d", fg = "#fff";
+        if (s >= 55) bg = "#b91c1c";
+        else if (s >= 35) bg = "#d97706";
+        else if (s >= 18) bg = "#0284c7";
+        return { bg, fg, val: `PSI ${s.toFixed(0)}`, sub: `PVI ${p.pvi.toFixed(0)}` };
+      }
+      if (activeLayer === "h2s") {
+        const h = p.active_h2s_um;
+        const bg = h > 15 ? "#6d28d9" : (h > 0 ? "#7c3aed" : "#475569");
+        return { bg, fg: "#fff", val: `${h.toFixed(1)} uM`, sub: `pH ${p.soil_ph.toFixed(2)}` };
+      }
+      const y = p.relative_yield_pct;
+      const bg = y >= 90 ? "#15803d" : (y >= 72 ? "#0d9488" : (y >= 55 ? "#d97706" : "#b91c1c"));
+      return { bg, fg: "#fff", val: `${y.toFixed(0)}%`, sub: p.ripening_delay_days > 0 ? `+${p.ripening_delay_days}d rip.` : "std rip." };
+    }
+
+    function renderGreenhouseMap() {
+      const grid = document.getElementById("greenhouseGrid");
+      grid.innerHTML = "";
+
+      const bIot = document.createElement("div");
+      bIot.className = "arm-banner arm-iot";
+      bIot.textContent = "⚡ IoT FERTIGATION ARM (Cols 1-8 | 24 Wired RS485 + 8 Virtual Soft-Sensor R4)";
+      grid.appendChild(bIot);
+
+      const bMan = document.createElement("div");
+      bMan.className = "arm-banner arm-man";
+      bMan.textContent = "🪣 MANUAL MIRROR ARM (Cols 9-16 | 32 Virtual Soft-Sensor + Handheld Assimilated)";
+      grid.appendChild(bMan);
+
+      const byPos = {};
+      twinState.planters.forEach(p => { byPos[`${p.row_idx}_${p.col}`] = p; });
+
+      for (let r = 1; r <= 4; r++) {
+        const rh = document.createElement("div");
+        rh.className = "row-hdr";
+        rh.textContent = `R${r}`;
+        grid.appendChild(rh);
+
+        for (let c = 1; c <= 16; c++) {
+          if (c === 9) {
+            const aisle = document.createElement("div");
+            aisle.className = "aisle";
+            aisle.title = "Greenhouse Center Divider";
+            grid.appendChild(aisle);
+          }
+          const p = byPos[`${r}_${c}`];
+          const cell = document.createElement("div");
+          cell.className = "planter-cell" + (selectedPlotCode === p.plot_code ? " selected" : "");
+          const sty = colorForLayer(p);
+          cell.style.background = sty.bg;
+          cell.style.color = sty.fg;
+
+          const badge = p.sensor_mode === "RS485_PHYSICAL"
+            ? `RS485 #${p.sensor_id}`
+            : (p.sensor_mode === "VIRTUAL_SOFT_SENSOR_IOT_R4" ? "V-R4" : "V+HH");
+          const dripHtml = p.valve_open ? `<span class="drip-dot" title="Valve Open"></span>` : "";
+
+          cell.innerHTML = `
+            <div class="p-top"><span>C${String(c).padStart(2,'0')}</span><span class="mode-tag">${badge}</span></div>
+            <div class="p-val">${sty.val} ${dripHtml}</div>
+            <div class="p-sub">${sty.sub}</div>
+          `;
+          cell.onclick = () => selectPlanter(p.plot_code);
+          grid.appendChild(cell);
+        }
+      }
+    }
+
+    function selectPlanter(plotCode) {
+      selectedPlotCode = plotCode;
+      renderGreenhouseMap();
+      const p = twinState.planters.find(x => x.plot_code === plotCode);
+      if (!p) return;
+      document.getElementById("inspectorTitle").textContent = `🔍 ${p.plot_code} (${p.arm} Arm | ${p.treatment} | Line ${p.zone_id})`;
+      document.getElementById("inspectorModeBadge").textContent = `${p.sensor_mode} (${p.confidence_pct}% conf.)`;
+      const b = p.assimilated_biometrics || {};
+      const fmt = (v, u = "") => (v === null || v === undefined ? "—" : `${v}${u}`);
+      document.getElementById("inspectorBody").innerHTML = `
+        <div class="inspector-grid">
+          <div class="ins-metric"><div class="k">Substrate VWC</div><div class="v">${p.vwc_pct}%</div></div>
+          <div class="ins-metric"><div class="k">Hilhorst Pore EC</div><div class="v">${p.pore_ec_dsm} dS/m</div></div>
+          <div class="ins-metric"><div class="k">Osmotic Potential</div><div class="v">${p.osmotic_potential_mpa} MPa</div></div>
+          <div class="ins-metric"><div class="k">Soil pH / Temp</div><div class="v">${p.soil_ph} / ${p.soil_temp_c} C</div></div>
+          <div class="ins-metric"><div class="k">Active H2S(aq)</div><div class="v">${p.active_h2s_um} uM</div></div>
+          <div class="ins-metric"><div class="k">Stress PSI / PVI</div><div class="v">${p.psi} / ${p.pvi}</div></div>
+          <div class="ins-metric"><div class="k">Rel. Yield Pot.</div><div class="v">${p.relative_yield_pct}%</div></div>
+          <div class="ins-metric"><div class="k">Twin Residual</div><div class="v">${p.innovation_vwc_pct >= 0 ? "+" : ""}${p.innovation_vwc_pct}%</div></div>
+        </div>
+        <div style="margin-top:10px; font-size:0.74rem; font-weight:800; color:var(--text-muted);">Assimilated Field &amp; Lab Biometrics (/data-app)</div>
+        <div class="inspector-grid">
+          <div class="ins-metric"><div class="k">Plant Height</div><div class="v">${fmt(b.plant_height_cm, " cm")}</div></div>
+          <div class="ins-metric"><div class="k">Stem Diameter</div><div class="v">${fmt(b.stem_diameter_mm, " mm")}</div></div>
+          <div class="ins-metric"><div class="k">Leaf Count</div><div class="v">${fmt(b.leaf_count)}</div></div>
+          <div class="ins-metric"><div class="k">SPAD Chlorophyll</div><div class="v">${fmt(b.spad_value)}</div></div>
+          <div class="ins-metric"><div class="k">Stomatal gs</div><div class="v">${fmt(b.stomatal_conductance_gs)}</div></div>
+          <div class="ins-metric"><div class="k">IR Leaf Temp</div><div class="v">${fmt(b.ir_leaf_temp_c, " C")}</div></div>
+        </div>
+      `;
+    }
+
+    function renderTanks() {
+      const grid = document.getElementById("tankGrid");
+      grid.innerHTML = "";
+      twinState.tanks.forEach(t => {
+        const pct = Math.max(0, Math.min(100, (t.estimated_remaining_l / t.working_batch_l) * 100));
+        const div = document.createElement("div");
+        div.className = "tank-card";
+        div.innerHTML = `
+          <div style="display:flex; justify-content:space-between; font-size:0.76rem; font-weight:800;">
+            <span>Tank ${t.treatment}</span>
+            <span style="color:${t.alert_low ? 'var(--danger)' : 'var(--ok)'};">${t.estimated_remaining_l} L</span>
+          </div>
+          <div style="font-size:0.68rem; color:var(--text-muted);">${t.code_iot} (${t.nacl_mm} mM)</div>
+          <div class="tank-bar-bg"><div class="tank-bar-fill" style="width:${pct}%; background:${t.alert_low ? 'var(--danger)' : t.color_hex};"></div></div>
+          <div style="font-size:0.68rem; color:var(--text-secondary);">Draw: ~${t.projected_daily_draw_l} L/d • ETA: <b>${t.refill_eta_days} d</b></div>
+        `;
+        grid.appendChild(div);
+      });
+    }
+
+    function renderParamTableAndAdvisories() {
+      const tbody = document.querySelector("#paramTable tbody");
+      tbody.innerHTML = "";
+      twinState.zones.forEach(z => {
+        const ap = z.assimilated_params;
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td><b>L${z.zone_id} (${z.treatment})</b></td>
+          <td>${z.code_iot}</td>
+          <td>${ap.k_et_pct_per_hr.toFixed(3)}</td>
+          <td>${(ap.eta_leach * 100).toFixed(1)}%</td>
+          <td>${z.next_irrigation_eta_hr !== null ? z.next_irrigation_eta_hr + " h" : ">48 h"}</td>
+          <td><b>${z.relative_yield_potential_pct}%</b></td>
+        `;
+        tbody.appendChild(tr);
+      });
+
+      const advBox = document.getElementById("advisoryList");
+      advBox.innerHTML = "";
+      twinState.advisories.forEach(a => {
+        const div = document.createElement("div");
+        div.className = `adv-item ${a.severity}`;
+        const lockNote = a.requires_anova_unlock ? `<span class="badge badge-amber">ANOVA Lock Guarded</span>` : "";
+        div.innerHTML = `
+          <div style="flex:1; min-width:240px;">
+            <div style="font-size:0.8rem; font-weight:800;">${a.title} ${lockNote}</div>
+            <div style="font-size:0.74rem; color:var(--text-secondary); margin-top:2px;">${a.recommendation}</div>
+          </div>
+          <div style="display:flex; gap:6px;">
+            <button class="btn" onclick="decideAdvisory('${a.advisory_id}', ${a.zone_id || 'null'}, '${a.advisory_type}', \`${a.title.replace(/`/g,'')}\`, 'approved_note_only')">📝 Log Note</button>
+            <button class="btn" onclick="decideAdvisory('${a.advisory_id}', ${a.zone_id || 'null'}, '${a.advisory_type}', \`${a.title.replace(/`/g,'')}\`, 'dismissed')">✕</button>
+          </div>
+        `;
+        advBox.appendChild(div);
+      });
+    }
+
+    async function decideAdvisory(advId, zoneId, advType, title, action) {
+      if (!operatorPin) {
+        promptOperatorPin();
+        if (!operatorPin) return;
+      }
+      const notes = action === "approved_note_only" ? (window.prompt("Optional research note for audit log:", "") || "") : "Dismissed from UI";
+      const res = await fetch(`/api/v1/digital-twin/advisories/${encodeURIComponent(advId)}/decide`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-operator-pin": operatorPin },
+        body: JSON.stringify({ zone_id: zoneId, advisory_type: advType, title, action_taken: action, notes }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showToast("Blocked: " + (data.detail || res.statusText), 4500);
+        return;
+      }
+      showToast(`Advisory decision recorded (${action}).`);
+    }
+
+    function drawDualLineSvg(svgId, basePts, cfPts, yKey, yMin, yMax, unit) {
+      const svg = document.getElementById(svgId);
+      const W = 600, H = 220, padL = 48, padR = 14, padT = 14, padB = 28;
+      const plotW = W - padL - padR, plotH = H - padT - padB;
+      const maxX = Math.max(1, ...basePts.map(p => p.hour_offset));
+      const sx = x => padL + (x / maxX) * plotW;
+      const sy = y => padT + plotH - ((Math.max(yMin, Math.min(yMax, y)) - yMin) / Math.max(1e-6, yMax - yMin)) * plotH;
+
+      const toPath = pts => pts.map((p, i) => `${i === 0 ? "M" : "L"}${sx(p.hour_offset).toFixed(1)},${sy(p[yKey]).toFixed(1)}`).join(" ");
+      let gridHtml = "";
+      for (let k = 0; k <= 4; k++) {
+        const yv = yMin + (k / 4) * (yMax - yMin);
+        const yp = sy(yv).toFixed(1);
+        gridHtml += `<line x1="${padL}" y1="${yp}" x2="${W-padR}" y2="${yp}" stroke="currentColor" stroke-opacity="0.12"/>`;
+        gridHtml += `<text x="${padL-6}" y="${Number(yp)+3}" text-anchor="end" font-size="10" fill="currentColor" opacity="0.65">${yv.toFixed(0)}</text>`;
+      }
+      for (let h = 0; h <= maxX; h += 12) {
+        const xp = sx(h).toFixed(1);
+        gridHtml += `<text x="${xp}" y="${H-8}" text-anchor="middle" font-size="10" fill="currentColor" opacity="0.65">+${h}h</text>`;
+      }
+      svg.innerHTML = `
+        ${gridHtml}
+        <path d="${toPath(basePts)}" fill="none" stroke="#0284c7" stroke-width="2.5"/>
+        <path d="${toPath(cfPts)}" fill="none" stroke="#7c3aed" stroke-width="2.5" stroke-dasharray="6,4"/>
+        <text x="${W-padR}" y="${padT+10}" text-anchor="end" font-size="10" fill="#0284c7" font-weight="700">── Baseline (${unit})</text>
+        <text x="${W-padR}" y="${padT+24}" text-anchor="end" font-size="10" fill="#7c3aed" font-weight="700">- - What-If (${unit})</text>
+      `;
+    }
+
+    function syncSlidersToZone() {
+      if (!twinState) return;
+      const zid = Number(document.getElementById("simZoneSelect").value);
+      const z = twinState.zones.find(x => x.zone_id === zid);
+      if (!z) return;
+      document.getElementById("slMinM").value = Math.round(z.min_moisture);
+      document.getElementById("lblMinM").textContent = Math.round(z.min_moisture) + "%";
+      document.getElementById("slMaxM").value = Math.round(z.max_moisture);
+      document.getElementById("lblMaxM").textContent = Math.round(z.max_moisture) + "%";
+      document.getElementById("slNacl").value = Math.round(z.nacl_mm);
+      document.getElementById("lblNacl").textContent = Math.round(z.nacl_mm) + " mM";
+      document.getElementById("slNahs").value = Math.round(z.nahs_um);
+      document.getElementById("lblNahs").textContent = Math.round(z.nahs_um) + " uM";
+      document.getElementById("slHumic").value = z.humic_mll;
+      document.getElementById("lblHumic").textContent = z.humic_mll + " mL/L";
+    }
+
+    async function runWhatIf(saveScenario = false) {
+      const payload = {
+        zone_id: Number(document.getElementById("simZoneSelect").value),
+        horizon_hours: 48,
+        min_moisture: Number(document.getElementById("slMinM").value),
+        max_moisture: Number(document.getElementById("slMaxM").value),
+        nacl_mm: Number(document.getElementById("slNacl").value),
+        nahs_um: Number(document.getElementById("slNahs").value),
+        humic_mll: Number(document.getElementById("slHumic").value),
+        temp_delta_c: Number(document.getElementById("slTemp").value),
+        save_scenario: saveScenario,
+        scenario_name: saveScenario ? (window.prompt("Scenario name:", "What-If Exp2") || "What-If Exp2") : "Preview",
+      };
+      const headers = { "Content-Type": "application/json" };
+      if (saveScenario) headers["x-operator-pin"] = operatorPin;
+      const res = await fetch("/api/v1/digital-twin/simulate", { method: "POST", headers, body: JSON.stringify(payload) });
+      const data = await res.json();
+      if (!res.ok) { showToast("Simulation error: " + (data.detail || res.statusText)); return; }
+
+      const d = data.deltas;
+      document.getElementById("simDeltaStrip").innerHTML = `
+        <div class="kpi-card"><div class="kpi-label">Water Change (48h)</div><div class="kpi-val">${d.water_delta_line_l >= 0 ? "+" : ""}${d.water_delta_line_l} L</div><div class="kpi-sub">Saved: ${d.water_saved_pct}%</div></div>
+        <div class="kpi-card"><div class="kpi-label">Peak Pore EC Delta</div><div class="kpi-val">${d.peak_pore_ec_delta_uscm >= 0 ? "+" : ""}${d.peak_pore_ec_delta_uscm} uS/cm</div><div class="kpi-sub">Base: ${data.baseline.peak_pore_ec_uscm} uS/cm</div></div>
+        <div class="kpi-card"><div class="kpi-label">Mean Stress (PSI) Delta</div><div class="kpi-val">${d.mean_psi_delta >= 0 ? "+" : ""}${d.mean_psi_delta}</div><div class="kpi-sub">Base PSI: ${data.baseline.mean_psi}</div></div>
+        <div class="kpi-card"><div class="kpi-label">Yield Potential Delta</div><div class="kpi-val">${d.yield_potential_delta_pct >= 0 ? "+" : ""}${d.yield_potential_delta_pct}%</div><div class="kpi-sub">What-If: ${data.counterfactual.relative_yield_potential_pct}%</div></div>
+      `;
+
+      drawDualLineSvg("svgVwcForecast", data.baseline.trajectory, data.counterfactual.trajectory, "vwc_pct", 30, 85, "%");
+      const allEc = [...data.baseline.trajectory, ...data.counterfactual.trajectory].map(x => x.pore_ec_uscm);
+      const ecMin = Math.max(500, Math.floor(Math.min(...allEc) / 500) * 500 - 500);
+      const ecMax = Math.ceil(Math.max(...allEc) / 500) * 500 + 500;
+      drawDualLineSvg("svgEcForecast", data.baseline.trajectory, data.counterfactual.trajectory, "pore_ec_uscm", ecMin, ecMax, "uS/cm");
+
+      if (saveScenario && data.saved_scenario) {
+        showToast("What-If scenario saved to dt_simulations.");
+      }
+    }
+
+    function saveWhatIfScenario() {
+      if (!operatorPin) {
+        promptOperatorPin();
+        if (!operatorPin) return;
+      }
+      runWhatIf(true);
+    }
+
+    async function loadValidation() {
+      const h = Number(document.getElementById("valHorizonSel").value || 6);
+      const res = await fetch(`/api/v1/digital-twin/validation?horizon_hours=${h}`);
+      const v = await res.json();
+      const oh = v.overall_hindcast.vwc_pct;
+      document.getElementById("kpiValR2").textContent = oh.r2 !== null ? `R2 = ${oh.r2.toFixed(3)}` : "N/A";
+      document.getElementById("kpiValRmse").textContent = `RMSE: ${oh.rmse ?? "—"}% | NSE: ${oh.nse ?? "—"}`;
+
+      const tbody = document.querySelector("#valTable tbody");
+      tbody.innerHTML = "";
+      const rows = [
+        ["Overall Hindcast (VWC %)", v.overall_hindcast.vwc_pct],
+        ["Overall Hindcast (Pore EC)", v.overall_hindcast.pore_ec_uscm],
+        ["Virtual Soft-Sensor vs Handheld (VWC)", v.virtual_soft_sensor_vs_handheld.vwc_pct],
+        ["Virtual Soft-Sensor vs Handheld (EC)", v.virtual_soft_sensor_vs_handheld.pore_ec_uscm],
+      ];
+      rows.forEach(([label, m]) => {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `<td><b>${label}</b></td><td>${m.n}</td><td>${m.r2 ?? "—"}</td><td>${m.rmse ?? "—"}</td><td>${m.mae ?? "—"}</td><td>${m.nse ?? "—"}</td>`;
+        tbody.appendChild(tr);
+      });
+
+      // Draw 1:1 Parity Scatter SVG
+      const svg = document.getElementById("svgParity");
+      const pts = v.parity_points.vwc_pct || [];
+      const W = 520, H = 210, padL = 44, padR = 16, padT = 14, padB = 26;
+      const plotW = W - padL - padR, plotH = H - padT - padB;
+      const lo = 35, hi = 85;
+      const sx = x => padL + ((Math.max(lo, Math.min(hi, x)) - lo) / (hi - lo)) * plotW;
+      const sy = y => padT + plotH - ((Math.max(lo, Math.min(hi, y)) - lo) / (hi - lo)) * plotH;
+      const dots = pts.map(pt => `<circle cx="${sx(pt.observed).toFixed(1)}" cy="${sy(pt.predicted).toFixed(1)}" r="3.2" fill="#0d9488" fill-opacity="0.65"/>`).join("");
+      svg.innerHTML = `
+        <line x1="${sx(lo)}" y1="${sy(lo)}" x2="${sx(hi)}" y2="${sy(hi)}" stroke="#dc2626" stroke-width="1.5" stroke-dasharray="4,4"/>
+        ${dots}
+        <text x="${W/2}" y="${H-6}" text-anchor="middle" font-size="10" fill="currentColor" opacity="0.7">Observed VWC (%)</text>
+        <text x="12" y="${H/2}" text-anchor="middle" font-size="10" fill="currentColor" opacity="0.7" transform="rotate(-90 12 ${H/2})">Predicted VWC (%)</text>
+      `;
+    }
+
+    async function loadAllTwinData() {
+      try {
+        const res = await fetch("/api/v1/digital-twin/state");
+        twinState = await res.json();
+
+        document.getElementById("kpiDat").textContent = `${twinState.dat} DAT`;
+        document.getElementById("kpiRecordedAt").textContent = `Latest PLC: ${String(twinState.telemetry_recorded_at || "").slice(0, 19).replace("T", " ")} UTC`;
+        document.getElementById("kpiCoverage").textContent = `${twinState.coverage.total_planters} Planters`;
+        document.getElementById("kpiCoverageSub").textContent =
+          `${twinState.coverage.wired_rs485_planters} RS485 + ${twinState.coverage.virtual_iot_r4_planters} Virtual R4 + ${twinState.coverage.virtual_manual_planters} Manual`;
+
+        const etas = twinState.zones.map(z => z.next_irrigation_eta_hr).filter(x => x !== null);
+        const minEta = etas.length ? Math.min(...etas) : null;
+        document.getElementById("kpiNextValve").textContent = minEta !== null ? `${minEta} h` : ">48 h";
+        const sumW = twinState.zones.reduce((a, z) => a + (z.predicted_48h_water_l || 0), 0);
+        document.getElementById("kpiWater48h").textContent = `${sumW.toFixed(1)} L`;
+
+        document.getElementById("badgeAnovaLock").textContent =
+          twinState.safety_status.anova_protocol_lock ? "🛡️ ANOVA PROTOCOL LOCK: ON" : "⚠️ ANOVA LOCK: UNLOCKED";
+        document.getElementById("badgeMode").textContent = `MODE: ${twinState.safety_status.operating_mode}`;
+        document.getElementById("badgePulse").textContent =
+          `🧪 Next H2S+HS Pulse: ${twinState.pulse_clock.next_pulse_date} (${twinState.pulse_clock.days_until_next_pulse}d)`;
+
+        renderGreenhouseMap();
+        renderTanks();
+        renderParamTableAndAdvisories();
+        if (!selectedPlotCode && twinState.planters.length) {
+          selectPlanter(twinState.planters[0].plot_code);
+        }
+        syncSlidersToZone();
+        await Promise.all([runWhatIf(false), loadValidation()]);
+      } catch (err) {
+        showToast("Failed to load Digital Twin state: " + err);
+      }
+    }
+
+    loadAllTwinData();
+  </script>
+</body>
+</html>

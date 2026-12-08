@@ -677,13 +677,13 @@ def init_db() -> None:
         _ensure_sensor_calibration_rules_in_tx(cur, now_iso)
         data_cleaning_engine.reconcile_historical_database(conn, is_postgres=IS_POSTGRES)
 
-        # Ensure v2.24 <= 60.0% ON / >= 75.0% OFF defaults are synced across zone_configs & system_settings
+        # Ensure v2.25 <= 40.0% ON / >= 75.0% OFF defaults are synced across zone_configs, system_settings & calibration rules
         _exec(
             cur,
             """
             UPDATE zone_configs
-            SET min_moisture = 60.0, max_moisture = 75.0, updated_at = ?
-            WHERE (min_moisture IN (40.0, 45.0, 48.0, 50.0) AND max_moisture IN (70.0, 75.0, 80.0, 90.0))
+            SET min_moisture = 40.0, max_moisture = 75.0, updated_at = ?
+            WHERE (min_moisture IN (45.0, 48.0, 50.0, 60.0) AND max_moisture IN (70.0, 75.0, 80.0, 90.0))
             """,
             (now_iso,),
         )
@@ -691,11 +691,11 @@ def init_db() -> None:
             cur,
             """
             UPDATE system_settings
-            SET default_min_moisture = 60.0,
+            SET default_min_moisture = 40.0,
                 default_max_moisture = 75.0,
-                low_moisture_alarm_threshold = 45.0,
+                low_moisture_alarm_threshold = 32.0,
                 updated_at = ?
-            WHERE setting_id = 1 AND default_min_moisture IN (40.0, 45.0, 50.0) AND default_max_moisture IN (70.0, 75.0, 80.0)
+            WHERE setting_id = 1 AND default_min_moisture IN (45.0, 50.0, 60.0) AND default_max_moisture IN (70.0, 75.0, 80.0)
             """,
             (now_iso,),
         )
@@ -703,8 +703,8 @@ def init_db() -> None:
             cur,
             """
             UPDATE sensor_calibration_rules
-            SET min_moisture_on_pct = 60.0, max_moisture_off_pct = 75.0, updated_at = ?
-            WHERE rule_set_id = 1 AND min_moisture_on_pct = 40.0 AND max_moisture_off_pct = 75.0
+            SET min_moisture_on_pct = 40.0, max_moisture_off_pct = 75.0, updated_at = ?
+            WHERE rule_set_id = 1 AND min_moisture_on_pct = 60.0 AND max_moisture_off_pct = 75.0
             """,
             (now_iso,),
         )

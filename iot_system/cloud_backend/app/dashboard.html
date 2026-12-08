@@ -2652,6 +2652,7 @@
         <button class="top-nav-link" id="menuExport" onclick="switchTab('database')">🗄️ Export</button>
         <a class="top-nav-link" id="menuStressStudio" href="/stress" onclick="event.preventDefault(); switchTab('stressStudio');">🧬 Stress, Recovery &amp; Notes</a>
         <a class="top-nav-link" id="menuFieldDataApp" href="/data-app" style="border-color:#0d9488; background:rgba(13,148,136,0.10); color:var(--teal);">📋 Field &amp; Lab Data</a>
+        <a class="top-nav-link" id="menuDigitalTwin" href="/digital-twin" style="border-color:#7c3aed; background:rgba(124,58,237,0.10); color:#7c3aed;">🔮 Digital Twin</a>
       </nav>
     </div>
   </header>
@@ -2694,8 +2695,9 @@
             <span id="topTotalWaterPill" style="font-size:0.72rem; font-weight:900; padding:4px 10px; border-radius:999px; background:#0f172a; color:#38bdf8; border:1.5px solid #0284c7; display:inline-flex; align-items:center; gap:5px;" title="Cumulative Water Supplied Across All 8 Lines (8 pcs × 1.5 L/h drippers = Max 12.0 L/h per line)">
               🚰 Total Water: <strong id="topTotalLitersVal" style="color:#4ade80;">0.00 L</strong>
             </span>
-            <button class="btn" style="padding:5px 11px; font-size:0.72rem; background:#0284c7; border:1.5px solid #38bdf8;" onclick="setAllZonesMode(true, null)">🤖 All 8 AUTO</button>
-            <button class="btn" style="padding:5px 11px; font-size:0.72rem; background:#d97706; border:1.5px solid #fde047;" onclick="setAllZonesMode(false, false)">🖐️ All 8 MANUAL</button>
+            <button class="btn" style="padding:5px 11px; font-size:0.72rem; background:#0284c7; border:1.5px solid #38bdf8;" onclick="setAllZonesMode(true, null)" title="Switch all 8 lines to PLC Auto Moisture Mode">🤖 All 8 AUTO</button>
+            <button class="btn" style="padding:5px 11px; font-size:0.72rem; background:#16a34a; border:1.5px solid #4ade80;" onclick="setAllZonesMode(false, true)" title="Force all 8 solenoid valves OPEN immediately in Manual Mode">💧 All 8 MANUAL ON</button>
+            <button class="btn" style="padding:5px 11px; font-size:0.72rem; background:#dc2626; border:1.5px solid #fca5a5;" onclick="setAllZonesMode(false, false)" title="Force all 8 solenoid valves CLOSED immediately in Manual Mode">⏹️ All 8 MANUAL OFF</button>
           </div>
         </div>
 
@@ -3090,7 +3092,7 @@
             <div style="display:flex; flex-wrap:wrap; gap:12px; font-size:0.73rem; font-weight:800; align-items:center;">
               <span style="color:#94a3b8; font-size:0.68rem; text-transform:uppercase; font-weight:900;">Highlights:</span>
               <label style="cursor:pointer; color:#7dd3fc; display:inline-flex; align-items:center; gap:4px;"><input type="checkbox" checked onchange="toggleDetailsHighlightOpt('peaks', this.checked)" /> 🎯 Peak / Min Badges</label>
-              <label style="cursor:pointer; color:#86efac; display:inline-flex; align-items:center; gap:4px;"><input type="checkbox" checked onchange="toggleDetailsHighlightOpt('targetZone', this.checked)" /> 🟩 60%–75% Target Band</label>
+              <label style="cursor:pointer; color:#86efac; display:inline-flex; align-items:center; gap:4px;"><input type="checkbox" checked onchange="toggleDetailsHighlightOpt('targetZone', this.checked)" /> 🟩 40%–75% Target Band</label>
               <label style="cursor:pointer; color:#67e8f9; display:inline-flex; align-items:center; gap:4px;"><input type="checkbox" checked onchange="toggleDetailsHighlightOpt('valveBand', this.checked)" /> 💧 Valve-ON Shading</label>
               <label style="cursor:pointer; color:#fde047; display:inline-flex; align-items:center; gap:4px;"><input type="checkbox" checked onchange="toggleDetailsHighlightOpt('dataLabels', this.checked)" /> 🔢 Value Labels</label>
             </div>
@@ -3343,8 +3345,8 @@
         <div class="filter-grid" style="margin-top:14px;">
           <div class="filter-field">
             <label>💧 Auto Start Irrigation When Moisture ≤ (%)</label>
-            <input type="number" id="setDefMinMoist" value="60" min="5" max="95" step="1" />
-            <span style="font-size:0.68rem; color:var(--text-muted);">Default PLC Rule: ≤ 60% opens solenoid valve</span>
+            <input type="number" id="setDefMinMoist" value="40" min="5" max="95" step="1" />
+            <span style="font-size:0.68rem; color:var(--text-muted);">Default PLC Rule: ≤ 40% opens solenoid valve</span>
           </div>
           <div class="filter-field">
             <label>⏹️ Auto Stop Irrigation When Moisture ≥ (%)</label>
@@ -3415,7 +3417,7 @@
               🔬 PLC (GLC-196R) &amp; HMI (GHS-070E) Sensor Calibration &amp; Valve Protection Rules
             </h3>
             <p style="font-size:0.77rem; color:#334155; margin-top:2px;">
-              Unified QA/QC &amp; actuator rules for problematic raw RS485 sensor readings: <strong>Moisture ≤ 60% ON / ≥ 75% OFF</strong>, galvanic <strong>Soil pH</strong> air-gap rail repair, <strong>Spectrum #2958 +3.85 °C</strong> temp offset, <strong>Hilhorst EC</strong> &amp; 0-dropout hold, 3-probe outlier exclusion, and <strong>25-min Max Continuous Valve ON</strong> dry-tank protection.
+              Unified QA/QC &amp; actuator rules for problematic raw RS485 sensor readings: <strong>Moisture ≤ 40% ON / ≥ 75% OFF</strong>, galvanic <strong>Soil pH</strong> air-gap rail repair, <strong>Spectrum #2958 +3.85 °C</strong> temp offset, <strong>Hilhorst EC</strong> &amp; 0-dropout hold, 3-probe outlier exclusion, and <strong>25-min Max Continuous Valve ON</strong> dry-tank protection.
             </p>
           </div>
           <div style="display:flex; gap:8px; flex-wrap:wrap;">
@@ -3435,8 +3437,8 @@
           </div>
           <div class="filter-field">
             <label>💧 Valve AUTO ON Moisture ≤ (%)</label>
-            <input type="number" id="calMinMoistOn" value="60" min="10" max="90" step="0.5" />
-            <span style="font-size:0.68rem; color:var(--text-muted);">Rule 3: Opens solenoid when <code>son_ortlama ≤ 60%</code></span>
+            <input type="number" id="calMinMoistOn" value="40" min="10" max="90" step="0.5" />
+            <span style="font-size:0.68rem; color:var(--text-muted);">Rule 3: Opens solenoid when <code>son_ortlama ≤ 40%</code></span>
           </div>
           <div class="filter-field">
             <label>⏹️ Valve AUTO OFF Moisture ≥ (%)</label>
@@ -5530,12 +5532,15 @@
             </button>
           `;
 
-        // 2. Conditional Valve Display:
+        // 2. Conditional Valve Display (with instant 1-click Manual ON override even while in Auto Mode):
         const valveControlHtml = isAuto
           ? `
-            <div class="auto-valve-text-box ${isOpen ? 'is-on' : 'is-off'}" title="Auto Mode is running — PLC controls valve automatically (≤${z.min_moisture}% ON, ≥${z.max_moisture}% OFF)">
-              <span class="led-bulb ${isOpen ? 'on-green' : 'off-dim'}"></span>
-              <span>${isOpen ? '💧 Valve is ON' : '⏹️ Valve is OFF'}</span>
+            <div style="display:flex; align-items:center; gap:5px; width:100%;">
+              <div class="auto-valve-text-box ${isOpen ? 'is-on' : 'is-off'}" style="flex:1;" title="Auto Mode is running — PLC controls valve automatically (≤${z.min_moisture}% ON, ≥${z.max_moisture}% OFF)">
+                <span class="led-bulb ${isOpen ? 'on-green' : 'off-dim'}"></span>
+                <span>${isOpen ? '💧 Valve is ON' : '⏹️ Valve is OFF'}</span>
+              </div>
+              ${!isOpen ? `<button type="button" class="manual-vbtn light-off" style="padding:5px 8px; font-size:0.66rem; flex:0 0 auto; border-color:#22c55e; color:#16a34a; font-weight:900;" onclick="event.stopPropagation(); sendValve(${z.zone_id}, true, false)" title="1-Click Manual Override: Force Line ${z.zone_id} Valve ON immediately">💧 Manual ON</button>` : ''}
             </div>
           `
           : `
@@ -5968,17 +5973,27 @@
         const vanaBit = hasRealData && realZ?.vana_coil_on !== undefined && realZ?.vana_coil_on !== null
           ? Boolean(realZ.vana_coil_on)
           : null;
+        const recMs = (hasRealData && telemetry?.recorded_at) ? Date.parse(telemetry.recorded_at) : 0;
+        const cfgMs = cfgZ?.updated_at ? Date.parse(cfgZ.updated_at) : 0;
+        if (uiZoneModeOverrides[zid] && ((Date.now() - (uiZoneModeOverrides[zid].ts || 0) > 20000) || (recMs && recMs > (uiZoneModeOverrides[zid].ts || 0) + 2500))) {
+          delete uiZoneModeOverrides[zid];
+        }
         const overrideZ = uiZoneModeOverrides[zid];
+        const cfgNewerThanPlc = Boolean(cfgMs && (!recMs || cfgMs > recMs + 1000));
         const isAutoMode = overrideZ && overrideZ.auto_mode !== undefined
           ? Boolean(overrideZ.auto_mode)
-          : (cfgZ.auto_mode !== undefined
+          : (cfgNewerThanPlc && cfgZ.auto_mode !== undefined
               ? Boolean(cfgZ.auto_mode)
-              : (hasRealData && realZ?.auto_mode !== undefined ? Boolean(realZ.auto_mode) : (vanaBit !== null ? vanaBit : true)));
+              : (hasRealData && realZ?.auto_mode !== undefined
+                  ? Boolean(realZ.auto_mode)
+                  : (vanaBit !== null ? vanaBit : (cfgZ.auto_mode !== undefined ? Boolean(cfgZ.auto_mode) : true))));
         const isValveOpen = overrideZ && overrideZ.valve_open !== undefined && overrideZ.valve_open !== null
           ? Boolean(overrideZ.valve_open)
-          : (!isAutoMode && cfgZ.manual_valve_state !== undefined && cfgZ.manual_valve_state !== null
+          : (cfgNewerThanPlc && !isAutoMode && cfgZ.manual_valve_state !== undefined && cfgZ.manual_valve_state !== null
               ? Boolean(cfgZ.manual_valve_state)
-              : (hasRealData ? Boolean(realZ?.valve_open) : Boolean(cfgZ.manual_valve_state)));
+              : (hasRealData && realZ?.valve_open !== undefined && realZ?.valve_open !== null
+                  ? Boolean(realZ.valve_open)
+                  : Boolean(cfgZ.manual_valve_state)));
 
         const zSensorItems = sIds.map(id => sensorsList.find(s => s.sensor_id === id)).filter(Boolean);
         const validLeafH = zSensorItems.filter(s => s.leaf_online && s.leaf_humidity != null).map(s => Number(s.leaf_humidity));
@@ -7688,7 +7703,7 @@
       // 1. Optional 40% - 75% Target Optimal Root-Zone Moisture Band
       if (detailsHighlightOpts.targetZone) {
         const bandOff = Number((window.calibrationRulesState && window.calibrationRulesState.max_moisture_off_pct) || 75);
-        const bandOn = Number((window.calibrationRulesState && window.calibrationRulesState.min_moisture_on_pct) || 60);
+        const bandOn = Number((window.calibrationRulesState && window.calibrationRulesState.min_moisture_on_pct) || 40);
         const yOff = yAt(bandOff);
         const yOn = yAt(bandOn);
         ctx.save();
@@ -8237,7 +8252,7 @@
       if (document.getElementById('setAutoSyncClock')) document.getElementById('setAutoSyncClock').value = String(settings.auto_sync_plc_clock ?? 1);
     }
 
-    window.calibrationRulesState = { min_moisture_on_pct: 60.0, max_moisture_off_pct: 75.0 };
+    window.calibrationRulesState = { min_moisture_on_pct: 40.0, max_moisture_off_pct: 75.0 };
 
     function applyCalibrationRulesToUi(cal) {
       if (!cal) return;
@@ -11188,7 +11203,7 @@
       "● Soil pH (×10)": { tr: "● Toprak pH (×10)", bn: "● মাটির pH (×10)", ar: "● حموضة التربة pH (×10)" },
       "Highlights:": { tr: "Vurgular:", bn: "হাইলাইট:", ar: "الإبرازات:" },
       "🎯 Peak / Min Badges": { tr: "🎯 Maks / Min Etiketleri", bn: "🎯 সর্বোচ্চ / সর্বনিম্ন ব্যাজ", ar: "🎯 شارات القمة / القاع" },
-      "🟩 60%–75% Target Band": { tr: "🟩 %60–%75 Hedef Bandı", bn: "🟩 ৬০%–৭৫% লক্ষ্যমাত্রা ব্যান্ড", ar: "🟩 نطاق الهدف 60%–75%" },
+      "🟩 40%–75% Target Band": { tr: "🟩 %40–%75 Hedef Bandı", bn: "🟩 ৪০%–৭৫% লক্ষ্যমাত্রা ব্যান্ড", ar: "🟩 نطاق الهدف 40%–75%" },
       "💧 Valve-ON Shading": { tr: "💧 Vana-AÇIK Gölgeleme", bn: "💧 ভালভ-চালু শেডিং", ar: "💧 تظليل فتح الصمام" },
       "🔢 Value Labels": { tr: "🔢 Değer Etiketleri", bn: "🔢 সংখ্যার লেবেল", ar: "🔢 تسميات القيم" },
       "💡 Hover anywhere on the high-contrast graph below to inspect exact timestamp, sensor telemetry, and floating HUD card.": {

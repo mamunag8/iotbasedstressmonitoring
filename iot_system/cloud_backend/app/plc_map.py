@@ -100,7 +100,7 @@ ZONES: Dict[int, ZoneDefinition] = {
         "sum_tag_1": "ortlama_1_9",
         "sum_tag_2": "ortlama_1_9_17",
         "avg_tag": "son_ortlama_1_9_17",
-        "default_min_moisture": 60.0,
+        "default_min_moisture": 55.0,
         "default_max_moisture": 75.0,
     },
     2: {
@@ -117,7 +117,7 @@ ZONES: Dict[int, ZoneDefinition] = {
         "sum_tag_1": "ortlama_2_10",
         "sum_tag_2": "ortlama_2_10_18",
         "avg_tag": "son_ortlama_2_10_18",
-        "default_min_moisture": 60.0,
+        "default_min_moisture": 55.0,
         "default_max_moisture": 75.0,
     },
     3: {
@@ -134,7 +134,7 @@ ZONES: Dict[int, ZoneDefinition] = {
         "sum_tag_1": "ortlama_3_11",
         "sum_tag_2": "ortlama_3_11_19",
         "avg_tag": "son_ortlama_3_11_19",
-        "default_min_moisture": 60.0,
+        "default_min_moisture": 55.0,
         "default_max_moisture": 75.0,
     },
     4: {
@@ -151,7 +151,7 @@ ZONES: Dict[int, ZoneDefinition] = {
         "sum_tag_1": "ortlama_4_12",
         "sum_tag_2": "ortlama_4_12_20",
         "avg_tag": "son_ortlama_4_12_20",
-        "default_min_moisture": 60.0,
+        "default_min_moisture": 55.0,
         "default_max_moisture": 75.0,
     },
     5: {
@@ -168,7 +168,7 @@ ZONES: Dict[int, ZoneDefinition] = {
         "sum_tag_1": "ortlama_5_13",
         "sum_tag_2": "ortlama_5_13_21",
         "avg_tag": "son_ortlama_5_13_21",
-        "default_min_moisture": 60.0,
+        "default_min_moisture": 55.0,
         "default_max_moisture": 75.0,
     },
     6: {
@@ -185,7 +185,7 @@ ZONES: Dict[int, ZoneDefinition] = {
         "sum_tag_1": "ortlama_6_14",
         "sum_tag_2": "ortlama_6_14_22",
         "avg_tag": "son_ortlama_6_14_22",
-        "default_min_moisture": 60.0,
+        "default_min_moisture": 55.0,
         "default_max_moisture": 75.0,
     },
     7: {
@@ -202,7 +202,7 @@ ZONES: Dict[int, ZoneDefinition] = {
         "sum_tag_1": "ortlama_7_15",
         "sum_tag_2": "ortlama_7_15_23",
         "avg_tag": "son_ortlama_7_15_23",
-        "default_min_moisture": 60.0,
+        "default_min_moisture": 55.0,
         "default_max_moisture": 75.0,
     },
     8: {
@@ -219,7 +219,7 @@ ZONES: Dict[int, ZoneDefinition] = {
         "sum_tag_1": "ortlama_8_16",
         "sum_tag_2": "ortlama_8_16_24",
         "avg_tag": "son_ortlama_8_16_24",
-        "default_min_moisture": 60.0,
+        "default_min_moisture": 55.0,
         "default_max_moisture": 75.0,
     },
 }

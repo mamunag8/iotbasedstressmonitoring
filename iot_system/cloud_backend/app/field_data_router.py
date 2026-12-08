@@ -11,7 +11,7 @@ import io
 import os
 import re
 from datetime import datetime
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 import openpyxl
 from openpyxl.styles import Alignment, Font, PatternFill
@@ -791,14 +791,66 @@ async def export_field_excel(
             r.get("notes") or "", r.get("recorded_by") or "",
         ])
 
+    # Helper: cluster measurement dates (> 3 days apart) into distinct campaign rounds
+    # so multi-date parameters (e.g. SPAD at DAT 33-34 vs DAT 48) are never averaged together.
+    def _assign_campaign_rounds(records_list: List[Dict[str, Any]]) -> Tuple[Dict[str, List[str]], Dict[int, str]]:
+        by_param_dates: Dict[str, List[str]] = {}
+        for r in records_list:
+            dt_str = str(r.get("measured_at") or "")[:10]
+            if len(dt_str) == 10:
+                by_param_dates.setdefault(r["parameter_key"], []).append(dt_str)
+        param_rounds: Dict[str, List[str]] = {}
+        date_to_round: Dict[Tuple[str, str], str] = {}
+        for pkey, dts in by_param_dates.items():
+            uniq = sorted(set(dts))
+            clusters: List[List[str]] = []
+            for ds in uniq:
+                try:
+                    d_obj = datetime.strptime(ds, "%Y-%m-%d").date()
+                except Exception:
+                    d_obj = None
+                if not clusters or d_obj is None:
+                    clusters.append([ds])
+                else:
+                    prev_obj = datetime.strptime(clusters[-1][-1], "%Y-%m-%d").date()
+                    if (d_obj - prev_obj).days <= 3:
+                        clusters[-1].append(ds)
+                    else:
+                        clusters.append([ds])
+            if len(clusters) > 1:
+                rlabels: List[str] = []
+                for c in clusters:
+                    rlbl = c[0] if len(c) == 1 else f"{c[0]}..{c[-1]}"
+                    rlabels.append(rlbl)
+                    for ds in c:
+                        date_to_round[(pkey, ds)] = rlbl
+                param_rounds[pkey] = rlabels
+        row_round_map: Dict[int, str] = {}
+        for idx, r in enumerate(records_list):
+            pkey = r["parameter_key"]
+            if pkey in param_rounds:
+                ds = str(r.get("measured_at") or "")[:10]
+                row_round_map[idx] = date_to_round.get((pkey, ds), ds)
+        return param_rounds, row_round_map
+
+    multi_round_params, row_round_map = _assign_campaign_rounds(rows)
+
     # Sheet 2: ANOVA-Ready Wide Table by Experimental Unit (Planter Mean across P1/P2)
     ws2 = wb.create_sheet(title="ANOVA_Wide_By_Planter")
     cat_rank = {p["key"]: idx for idx, p in enumerate(fdb.PARAMETER_CATALOG)}
     exp_rank = {k: idx for idx, k in enumerate(param_order or [])}
-    param_cols = sorted(
-        {(r["parameter_key"], f"{r['parameter_label']} ({r['unit']})") for r in rows},
+    base_params = sorted(
+        {(r["parameter_key"], r["parameter_label"], r["unit"]) for r in rows},
         key=lambda item: (0, exp_rank[item[0]], item[0]) if item[0] in exp_rank else (1, cat_rank.get(item[0], 9999), item[0]),
     )
+    param_cols: List[Tuple[str, str]] = []
+    for pkey, plbl, punit in base_params:
+        if pkey in multi_round_params:
+            for rlbl in multi_round_params[pkey]:
+                param_cols.append((f"{pkey}||{rlbl}", f"{plbl} [{rlbl}] ({punit})"))
+        else:
+            param_cols.append((pkey, f"{plbl} ({punit})"))
+
     ws2.append([
         "Planter Code", "Arm", "Treatment No", "Treatment Code",
         "NaCl (mM)", "NaHS (uM)", "Humic (mL/L)", "Block / Replicate",
@@ -809,23 +861,25 @@ async def export_field_excel(
         c.font = hdr_font
 
     planter_buckets: Dict[str, Dict[str, Any]] = {}
-    for r in rows:
+    for idx, r in enumerate(rows):
         pcode = r["planter_code"]
         entry = planter_buckets.setdefault(pcode, {
             "meta": [pcode, r["fertigation_arm"], r["treatment_no"], r["treatment_code"], r["nacl_mm"], r["nahs_um"], r["humic_mll"], r["replicate_no"]],
             "vals": {},
         })
-        entry["vals"].setdefault(r["parameter_key"], []).append(float(r["final_value"]))
+        pkey = r["parameter_key"]
+        col_key = f"{pkey}||{row_round_map[idx]}" if idx in row_round_map else pkey
+        entry["vals"].setdefault(col_key, []).append(float(r["final_value"]))
 
     for pcode in sorted(planter_buckets.keys()):
         b = planter_buckets[pcode]
         row_cells = list(b["meta"])
-        for pkey, _ in param_cols:
-            vlist = b["vals"].get(pkey)
+        for col_key, _ in param_cols:
+            vlist = b["vals"].get(col_key)
             row_cells.append(round(sum(vlist) / len(vlist), 4) if vlist else None)
         ws2.append(row_cells)
 
-    # Sheet 3: Treatment Summary (Mean +/- SE)
+    # Sheet 3: Treatment Summary (Mean +/- SE) — split multi-round parameters by campaign date
     ws3 = wb.create_sheet(title="Summary_Mean_SE")
     ws3.append([
         "Parameter", "Unit", "Arm", "Treatment No", "Treatment Code",
@@ -836,7 +890,32 @@ async def export_field_excel(
     for c in ws3[1]:
         c.fill = hdr_blue
         c.font = hdr_font
-    for sr in summary["summary_rows"]:
+
+    summary_rows_for_sheet = summary["summary_rows"]
+    if multi_round_params:
+        split_rows: List[Dict[str, Any]] = []
+        expanded_order: List[str] = []
+        for idx, r in enumerate(rows):
+            rcopy = dict(r)
+            if idx in row_round_map:
+                rlbl = row_round_map[idx]
+                rcopy["parameter_key"] = f"{r['parameter_key']}||{rlbl}"
+                rcopy["parameter_label"] = f"{r['parameter_label']} [{rlbl}]"
+            split_rows.append(rcopy)
+        if param_order:
+            for pk in param_order:
+                if pk in multi_round_params:
+                    expanded_order.extend([f"{pk}||{rlbl}" for rlbl in multi_round_params[pk]])
+                else:
+                    expanded_order.append(pk)
+        summary_split = fdb.compute_summary_statistics(
+            split_rows,
+            experiment_code=experiment_code or "EXP2",
+            parameter_order=expanded_order or None,
+        )
+        summary_rows_for_sheet = summary_split["summary_rows"]
+
+    for sr in summary_rows_for_sheet:
         rm = sr.get("rep_means") or {}
         ws3.append([
             sr["parameter_label"], sr["unit"], sr["fertigation_arm"], sr["treatment_no"], sr["treatment_code"],
